@@ -3,7 +3,7 @@ import ERPNextKit
 import Foundation
 
 /// A saved report result for offline viewing (ARCHITECTURE.md §11 tier 3).
-struct ReportSnapshot: Codable {
+nonisolated struct ReportSnapshot: Codable {
     var result: ReportResult
     var savedAt: Date
 }
@@ -14,7 +14,7 @@ struct ReportSnapshot: Codable {
 /// `search_link`. The fingerprint is "(count)|(max modified)" — the same
 /// cheap probe pair auto-refresh uses — checked once per session before the
 /// catalog is trusted further.
-struct LinkCatalog: Codable {
+nonisolated struct LinkCatalog: Codable {
     var options: [LinkOption]
     var fingerprint: String
     var savedAt: Date

@@ -203,7 +203,7 @@ struct MultiSelectField: View {
 
 /// Marks the flow item that stretches across the rest of its row (the
 /// multiselect's text field).
-struct FlowFillsRow: LayoutValueKey {
+nonisolated struct FlowFillsRow: LayoutValueKey {
     static let defaultValue = false
 }
 
