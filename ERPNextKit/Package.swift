@@ -1,12 +1,12 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.4
 import PackageDescription
 
 let package = Package(
     name: "ERPNextKit",
     platforms: [
-        .macOS(.v14),
-        .iOS(.v17),
-        .visionOS(.v1),
+        .macOS(.v27),
+        .iOS(.v27),
+        .visionOS(.v27),
     ],
     products: [
         .library(name: "ERPNextKit", targets: ["ERPNextKit"]),
@@ -21,5 +21,6 @@ let package = Package(
         .target(name: "TulaMCPCore", dependencies: ["ERPNextKit"]),
         .executableTarget(name: "tula-mcp", dependencies: ["TulaMCPCore", "ERPNextKit"]),
         .testTarget(name: "TulaMCPCoreTests", dependencies: ["TulaMCPCore", "ERPNextKit"]),
-    ]
+    ],
+    swiftLanguageModes: [.v6]
 )

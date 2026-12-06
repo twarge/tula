@@ -24,7 +24,7 @@ for the full mapping.
   client, metadata models, layout parser, report engine, demo fixtures.
   `swift test` runs its tests.
   It also builds `tula-mcp`, an MCP server over the read client (below).
-- `Tula/` — the multiplatform SwiftUI app (macOS 14.4+, iOS 17.4+).
+- `Tula/` — the multiplatform SwiftUI app (macOS, iOS and visionOS 27+).
 - `Tula.xcodeproj` — the Xcode project (committed; edit it in Xcode).
 
 ## Building

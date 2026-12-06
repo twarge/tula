@@ -72,11 +72,13 @@ enum Connection {
 /// One generic-password item in the login Keychain holding the whole
 /// connection, so reading it asks the user at most once.
 enum Keychain {
-    private static let base: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "com.twarge.tula-mcp",
-        kSecAttrAccount as String: "connection",
-    ]
+    private static var base: [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.twarge.tula-mcp",
+            kSecAttrAccount as String: "connection",
+        ]
+    }
 
     static func load() -> Connection.Stored? {
         var query = base

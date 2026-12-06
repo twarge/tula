@@ -594,21 +594,17 @@ extension View {
     }
 }
 
-/// `navigationSubtitle` under the title: iOS 26+, and the window subtitle on
+/// `navigationSubtitle` under the title on iOS, and the window subtitle on
 /// macOS.
 struct ScopeSubtitle: ViewModifier {
     let text: String
 
     func body(content: Content) -> some View {
         #if os(iOS)
-            if #available(iOS 26.0, *) {
-                // Never empty: a subtitle that appears after first layout
-                // (filters still loading) leaves the bar at its old height
-                // and clips the top of the large title.
-                content.navigationSubtitle(text.isEmpty ? " " : text)
-            } else {
-                content
-            }
+            // Never empty: a subtitle that appears after first layout
+            // (filters still loading) leaves the bar at its old height
+            // and clips the top of the large title.
+            content.navigationSubtitle(text.isEmpty ? " " : text)
         #elseif os(visionOS)
             // No navigationSubtitle on visionOS.
             content
