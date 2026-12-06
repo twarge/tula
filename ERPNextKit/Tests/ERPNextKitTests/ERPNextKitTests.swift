@@ -1,38 +1,40 @@
-import XCTest
+import Foundation
+import Synchronization
+import Testing
 
 @testable import ERPNextKit
 
-final class ReportDecodingTests: XCTestCase {
-    func testProfitAndLossFixtureDecodes() throws {
+struct ReportDecodingTests {
+    @Test func profitAndLossFixtureDecodes() throws {
         let result = try ReportResult.decode(from: Data(DemoFixtures.profitAndLoss.utf8))
-        XCTAssertEqual(result.columns.count, 6)
-        XCTAssertEqual(result.columns.first?.fieldtype, .data)
-        XCTAssertEqual(result.columns.last?.fieldtype, .currency)
-        XCTAssertEqual(result.rows.count, 18)
-        XCTAssertEqual(result.summary.count, 3)
+        #expect(result.columns.count == 6)
+        #expect(result.columns.first?.fieldtype == .data)
+        #expect(result.columns.last?.fieldtype == .currency)
+        #expect(result.rows.count == 18)
+        #expect(result.summary.count == 3)
 
         // Row 0 (Income) is a group row because row 1 is nested deeper.
-        XCTAssertTrue(result.isGroupRow(at: 0))
-        XCTAssertFalse(result.isGroupRow(at: 2))
+        #expect(result.isGroupRow(at: 0))
+        #expect(!result.isGroupRow(at: 2))
 
         // Spacer rows decode as blank.
-        XCTAssertTrue(result.rows[6].isBlank)
-        XCTAssertFalse(result.rows[0].isBlank)
+        #expect(result.rows[6].isBlank)
+        #expect(!result.rows[0].isBlank)
 
         // Quoted total labels are detected and stripped.
         let totalRow = result.rows[5]
-        let label = try XCTUnwrap(totalRow.values["account"]?.stringValue)
-        XCTAssertTrue(label.isQuotedTotalLabel)
-        XCTAssertEqual(label.strippingTotalQuotes, "Total Income (Credit)")
+        let label = try #require(totalRow.values["account"]?.stringValue)
+        #expect(label.isQuotedTotalLabel)
+        #expect(label.strippingTotalQuotes == "Total Income (Credit)")
 
         // Quarter totals sum to the year total on the profit row.
         let profit = result.rows[17]
         let quarters = ["mar_2025", "jun_2025", "sep_2025", "dec_2025"]
             .compactMap { profit.values[$0]?.doubleValue }
-        XCTAssertEqual(quarters.reduce(0, +), profit.values["total"]?.doubleValue)
+        #expect(quarters.reduce(0, +) == profit.values["total"]?.doubleValue)
     }
 
-    func testLegacyStringColumnsAndArrayRows() throws {
+    @Test func legacyStringColumnsAndArrayRows() throws {
         let payload = #"""
             {
               "message": {
@@ -45,59 +47,59 @@ final class ReportDecodingTests: XCTestCase {
             }
             """#
         let result = try ReportResult.decode(from: Data(payload.utf8))
-        XCTAssertEqual(result.columns.map(\.fieldname), ["account", "posting_date", "debit"])
-        XCTAssertEqual(result.columns[0].fieldtype, .link)
-        XCTAssertEqual(result.columns[0].options, "Account")
-        XCTAssertEqual(result.columns[0].width, 200)
-        XCTAssertEqual(result.columns[1].fieldtype, .date)
-        XCTAssertEqual(result.rows.count, 2)
-        XCTAssertEqual(result.rows[0].values["account"]?.stringValue, "Sales - WPL")
-        XCTAssertEqual(result.rows[1].values["debit"]?.doubleValue, 900)
+        #expect(result.columns.map(\.fieldname) == ["account", "posting_date", "debit"])
+        #expect(result.columns[0].fieldtype == .link)
+        #expect(result.columns[0].options == "Account")
+        #expect(result.columns[0].width == 200)
+        #expect(result.columns[1].fieldtype == .date)
+        #expect(result.rows.count == 2)
+        #expect(result.rows[0].values["account"]?.stringValue == "Sales - WPL")
+        #expect(result.rows[1].values["debit"]?.doubleValue == 900)
     }
 }
 
-final class MetaTests: XCTestCase {
-    func testSalesInvoiceBundleAndLayout() throws {
+struct MetaTests {
+    @Test func salesInvoiceBundleAndLayout() throws {
         let bundle = try MetaDecoder.bundle(from: Data(DemoFixtures.salesInvoiceMeta.utf8))
-        XCTAssertEqual(bundle.metas.map(\.name), ["Sales Invoice", "Sales Invoice Item"])
+        #expect(bundle.metas.map(\.name) == ["Sales Invoice", "Sales Invoice Item"])
 
         // Desk per-user grid settings ride along in the same response.
-        XCTAssertEqual(
-            bundle.gridColumns["Sales Invoice Item"]?.map(\.fieldname),
+        #expect(
+            bundle.gridColumns["Sales Invoice Item"]?.map(\.fieldname) ==
             ["item_code", "qty", "amount"])
-        XCTAssertEqual(bundle.listSortBy, "posting_date")
-        XCTAssertEqual(bundle.listSortDescending, true)
+        #expect(bundle.listSortBy == "posting_date")
+        #expect(bundle.listSortDescending == true)
 
         let meta = bundle.metas[0]
-        XCTAssertEqual(meta.titleField, "customer_name")
-        XCTAssertEqual(
-            meta.listFields.map(\.fieldname),
+        #expect(meta.titleField == "customer_name")
+        #expect(
+            meta.listFields.map(\.fieldname) ==
             ["customer_name", "posting_date", "grand_total", "status"])
 
         let layout = FormLayout.parse(meta)
-        XCTAssertEqual(layout.tabs.map(\.label), ["Details", "More Info"])
+        #expect(layout.tabs.map(\.label) == ["Details", "More Info"])
 
         let details = layout.tabs[0]
-        XCTAssertEqual(details.sections.count, 5)
+        #expect(details.sections.count == 5)
         // The unlabeled continuation section merges into the Totals card at render.
-        XCTAssertNil(details.sections[4].label)
+        #expect(details.sections[4].label == nil)
         // First (implicit) section: three columns split by the two column breaks.
-        XCTAssertEqual(details.sections[0].columns.count, 3)
-        XCTAssertEqual(details.sections[0].columns[0].map(\.fieldname), ["customer", "customer_name"])
+        #expect(details.sections[0].columns.count == 3)
+        #expect(details.sections[0].columns[0].map(\.fieldname) == ["customer", "customer_name"])
         // Items section holds the scan-barcode affordance plus the child table.
-        XCTAssertEqual(details.sections[1].label, "Items")
-        XCTAssertEqual(details.sections[1].tables.map(\.fieldname), ["items"])
-        XCTAssertEqual(
-            details.sections[1].columns.flatMap { $0 }.map(\.fieldname), ["scan_barcode"])
-        XCTAssertTrue(meta.field(named: "scan_barcode")?.isScanBarcodeField ?? false)
+        #expect(details.sections[1].label == "Items")
+        #expect(details.sections[1].tables.map(\.fieldname) == ["items"])
+        #expect(
+            details.sections[1].columns.flatMap { $0 }.map(\.fieldname) == ["scan_barcode"])
+        #expect(meta.field(named: "scan_barcode")?.isScanBarcodeField ?? false)
 
         // Child meta drives the child-table columns.
-        XCTAssertEqual(
-            bundle.metas[1].listFields.map(\.fieldname),
+        #expect(
+            bundle.metas[1].listFields.map(\.fieldname) ==
             ["item_code", "item_name", "qty", "rate", "amount"])
     }
 
-    func testRepeatedChildDoctypeCollapses() throws {
+    @Test func repeatedChildDoctypeCollapses() throws {
         // getdoctype appends one child meta per Table field, so two tables of
         // the same child DocType repeat it in `docs`.
         let json = """
@@ -110,15 +112,15 @@ final class MetaTests: XCTestCase {
             ]}
             """
         let bundle = try MetaDecoder.bundle(from: Data(json.utf8))
-        XCTAssertEqual(bundle.metas.map(\.name), ["Cost Pool", "Cost Pool Account"])
-        XCTAssertEqual(Array(bundle.childMetas.keys), ["Cost Pool Account"])
+        #expect(bundle.metas.map(\.name) == ["Cost Pool", "Cost Pool Account"])
+        #expect(Array(bundle.childMetas.keys) == ["Cost Pool Account"])
 
         // Hand-built bundles may still repeat; the accessor must not trap.
         let repeated = MetaBundle(metas: bundle.metas + [bundle.metas[1]])
-        XCTAssertEqual(repeated.childMetas.count, 1)
+        #expect(repeated.childMetas.count == 1)
     }
 
-    func testTableMultiSelectFlowsWithFields() throws {
+    @Test func tableMultiSelectFlowsWithFields() throws {
         // Desk renders Table MultiSelect as a pill input among the fields,
         // keyed on the child DocType's first Link field.
         let json = """
@@ -136,161 +138,161 @@ final class MetaTests: XCTestCase {
             """
         let bundle = try MetaDecoder.bundle(from: Data(json.utf8))
         let section = FormLayout.parse(bundle.metas[0]).tabs[0].sections[0]
-        XCTAssertEqual(section.columns.flatMap { $0 }.map(\.fieldname), ["title", "accounts"])
-        XCTAssertEqual(section.tables.map(\.fieldname), ["lines"])
-        XCTAssertEqual(
-            bundle.childMetas["Cost Pool Account"]?.multiSelectLinkField?.fieldname, "account")
+        #expect(section.columns.flatMap { $0 }.map(\.fieldname) == ["title", "accounts"])
+        #expect(section.tables.map(\.fieldname) == ["lines"])
+        #expect(
+            bundle.childMetas["Cost Pool Account"]?.multiSelectLinkField?.fieldname == "account")
     }
 
-    func testHiddenFieldsExcludedFromLayout() throws {
+    @Test func hiddenFieldsExcludedFromLayout() throws {
         let bundle = try MetaDecoder.bundle(from: Data(DemoFixtures.accountMeta.utf8))
         let layout = FormLayout.parse(bundle.metas[0])
         let fieldnames = layout.tabs.flatMap(\.sections).flatMap(\.columns).flatMap { $0 }
             .map(\.fieldname)
-        XCTAssertFalse(fieldnames.contains("lft"))
-        XCTAssertTrue(fieldnames.contains("account_name"))
+        #expect(!fieldnames.contains("lft"))
+        #expect(fieldnames.contains("account_name"))
     }
 }
 
-final class NumberInputTests: XCTestCase {
-    func testGroupingAndDecimalFollowTheLocale() {
+struct NumberInputTests {
+    @Test func groupingAndDecimalFollowTheLocale() {
         let us = Locale(identifier: "en_US")
-        XCTAssertEqual(NumberInput.double(from: "100,000", locale: us), 100_000)
-        XCTAssertEqual(NumberInput.double(from: "1,442,593.4025", locale: us), 1_442_593.4025)
-        XCTAssertEqual(NumberInput.double(from: "$ 1,000.50", locale: us), 1000.5)
-        XCTAssertEqual(NumberInput.double(from: "-2.5", locale: us), -2.5)
-        XCTAssertEqual(NumberInput.double(from: "3.", locale: us), 3)
+        #expect(NumberInput.double(from: "100,000", locale: us) == 100_000)
+        #expect(NumberInput.double(from: "1,442,593.4025", locale: us) == 1_442_593.4025)
+        #expect(NumberInput.double(from: "$ 1,000.50", locale: us) == 1000.5)
+        #expect(NumberInput.double(from: "-2.5", locale: us) == -2.5)
+        #expect(NumberInput.double(from: "3.", locale: us) == 3)
         // In-progress typing keeps tracking the digits so far.
-        XCTAssertEqual(NumberInput.double(from: "100,", locale: us), 100)
-        XCTAssertNil(NumberInput.double(from: "", locale: us))
-        XCTAssertNil(NumberInput.double(from: "-", locale: us))
+        #expect(NumberInput.double(from: "100,", locale: us) == 100)
+        #expect(NumberInput.double(from: "", locale: us) == nil)
+        #expect(NumberInput.double(from: "-", locale: us) == nil)
 
         let de = Locale(identifier: "de_DE")
-        XCTAssertEqual(NumberInput.double(from: "100.000", locale: de), 100_000)
-        XCTAssertEqual(NumberInput.double(from: "1.234,5", locale: de), 1234.5)
+        #expect(NumberInput.double(from: "100.000", locale: de) == 100_000)
+        #expect(NumberInput.double(from: "1.234,5", locale: de) == 1234.5)
     }
 
-    func testIntegersRejectFractions() {
+    @Test func integersRejectFractions() {
         let us = Locale(identifier: "en_US")
-        XCTAssertEqual(NumberInput.int(from: "100,000", locale: us), 100_000)
-        XCTAssertNil(NumberInput.int(from: "1.5", locale: us))
+        #expect(NumberInput.int(from: "100,000", locale: us) == 100_000)
+        #expect(NumberInput.int(from: "1.5", locale: us) == nil)
     }
 }
 
-final class EndpointTests: XCTestCase {
+struct EndpointTests {
     private let base = URL(string: "https://erp.example.com")!
 
-    func testResourceListURL() throws {
+    @Test func resourceListURL() throws {
         let endpoint = Endpoint.resourceList(
             doctype: "Fiscal Year",
             fields: ["name", "year_start_date"],
             filters: [ListFilter("disabled", "=", .int(0))],
             orderBy: "year_start_date desc", limitStart: 0, limitPageLength: 50)
         let url = try endpoint.url(relativeTo: base)
-        XCTAssertEqual(url.path(percentEncoded: false), "/api/resource/Fiscal Year")
-        let query = try XCTUnwrap(
+        #expect(url.path(percentEncoded: false) == "/api/resource/Fiscal Year")
+        let query = try #require(
             URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
-        XCTAssertEqual(
-            query.first { $0.name == "filters" }?.value, #"[["disabled","=",0]]"#)
-        XCTAssertEqual(
-            query.first { $0.name == "fields" }?.value, #"["name","year_start_date"]"#)
+        #expect(
+            query.first { $0.name == "filters" }?.value == #"[["disabled","=",0]]"#)
+        #expect(
+            query.first { $0.name == "fields" }?.value == #"["name","year_start_date"]"#)
     }
 
-    func testMethodURLAndBasePathPreserved() throws {
+    @Test func methodURLAndBasePathPreserved() throws {
         let nestedBase = URL(string: "https://example.com/erp/")!
         let endpoint = Endpoint.method(.runQueryReport, parameters: ["report_name": "Balance Sheet"])
         let url = try endpoint.url(relativeTo: nestedBase)
-        XCTAssertEqual(
-            url.path(percentEncoded: false), "/erp/api/method/frappe.desk.query_report.run")
-        XCTAssertTrue(try XCTUnwrap(url.query(percentEncoded: false)).contains("Balance Sheet"))
+        #expect(
+            url.path(percentEncoded: false) == "/erp/api/method/frappe.desk.query_report.run")
+        #expect(try #require(url.query(percentEncoded: false)).contains("Balance Sheet"))
     }
 }
 
-final class DependsOnTests: XCTestCase {
+struct DependsOnTests {
     private func makeDoc(_ raw: [String: FrappeValue]) -> Document {
         Document(raw: raw)
     }
 
-    func testEvalExpressions() {
+    @Test func evalExpressions() {
         let evaluator = DependsOnEvaluator(
             document: makeDoc([
                 "is_return": .int(0), "status": .string("Paid"), "qty": .double(3),
             ]))
-        XCTAssertFalse(evaluator.isVisible("eval:doc.is_return"))
-        XCTAssertTrue(evaluator.isVisible("eval:!doc.is_return"))
-        XCTAssertTrue(evaluator.isVisible("eval:doc.status == \"Paid\""))
-        XCTAssertFalse(evaluator.isVisible("eval:doc.status != \"Paid\""))
-        XCTAssertTrue(evaluator.isVisible("eval:doc.qty > 1 && !doc.is_return"))
-        XCTAssertTrue(evaluator.isVisible("eval:in_list([\"Paid\", \"Unpaid\"], doc.status)"))
+        #expect(!evaluator.isVisible("eval:doc.is_return"))
+        #expect(evaluator.isVisible("eval:!doc.is_return"))
+        #expect(evaluator.isVisible("eval:doc.status == \"Paid\""))
+        #expect(!evaluator.isVisible("eval:doc.status != \"Paid\""))
+        #expect(evaluator.isVisible("eval:doc.qty > 1 && !doc.is_return"))
+        #expect(evaluator.isVisible("eval:in_list([\"Paid\", \"Unpaid\"], doc.status)"))
     }
 
-    func testBareFieldnameAndDefaults() {
+    @Test func bareFieldnameAndDefaults() {
         let evaluator = DependsOnEvaluator(
             document: makeDoc(["customer": .string("Northwind"), "discount": .double(0)]))
-        XCTAssertTrue(evaluator.isVisible("customer"))
-        XCTAssertFalse(evaluator.isVisible("discount"))
-        XCTAssertFalse(evaluator.isVisible("missing_field"))
-        XCTAssertTrue(evaluator.isVisible(nil))
-        XCTAssertTrue(evaluator.isVisible(""))
+        #expect(evaluator.isVisible("customer"))
+        #expect(!evaluator.isVisible("discount"))
+        #expect(!evaluator.isVisible("missing_field"))
+        #expect(evaluator.isVisible(nil))
+        #expect(evaluator.isVisible(""))
         // Unevaluable expressions fail open: show more, never less.
-        XCTAssertTrue(evaluator.isVisible("eval:frappe.boot.something.unknowable"))
-        XCTAssertTrue(evaluator.isVisible("eval:))broken(("))
+        #expect(evaluator.isVisible("eval:frappe.boot.something.unknowable"))
+        #expect(evaluator.isVisible("eval:))broken(("))
     }
 }
 
-final class HTMLTableTests: XCTestCase {
-    func testParsesDemoTaxBreakup() throws {
+struct HTMLTableTests {
+    @Test func parsesDemoTaxBreakup() throws {
         let invoice = try Document.list(from: Data(DemoFixtures.salesInvoiceDocs.utf8))[0]
-        let html = try XCTUnwrap(invoice["other_charges_calculation"]?.stringValue)
-        let table = try XCTUnwrap(HTMLTable.firstTable(in: html))
-        XCTAssertEqual(table.headers, ["Item", "Taxable Amount", "Shipping & Handling"])
-        XCTAssertEqual(table.rows.count, 3)
-        XCTAssertEqual(table.rows[0], ["WT-1000", "$ 7,400.00", "(5.0%) $ 370.00"])
-        XCTAssertFalse(table.columnIsNumeric(0))
-        XCTAssertTrue(table.columnIsNumeric(1))
-        XCTAssertTrue(table.columnIsNumeric(2))
+        let html = try #require(invoice["other_charges_calculation"]?.stringValue)
+        let table = try #require(HTMLTable.firstTable(in: html))
+        #expect(table.headers == ["Item", "Taxable Amount", "Shipping & Handling"])
+        #expect(table.rows.count == 3)
+        #expect(table.rows[0] == ["WT-1000", "$ 7,400.00", "(5.0%) $ 370.00"])
+        #expect(!table.columnIsNumeric(0))
+        #expect(table.columnIsNumeric(1))
+        #expect(table.columnIsNumeric(2))
     }
 
-    func testNonTableHTMLReturnsNil() {
-        XCTAssertNil(HTMLTable.firstTable(in: "<p>Just a note</p>"))
-        XCTAssertNil(HTMLTable.firstTable(in: "plain text"))
+    @Test func nonTableHTMLReturnsNil() {
+        #expect(HTMLTable.firstTable(in: "<p>Just a note</p>") == nil)
+        #expect(HTMLTable.firstTable(in: "plain text") == nil)
     }
 }
 
-final class ListViewSettingsTests: XCTestCase {
-    func testParsesFieldsJSON() {
+struct ListViewSettingsTests {
+    @Test func parsesFieldsJSON() {
         let doc = Document(raw: [
             "name": .string("Sales Invoice"),
             "fields": .string(
                 #"[{"fieldname":"status","label":"Status"},{"fieldname":"grand_total"}]"#),
         ])
-        XCTAssertEqual(
-            LiveDataSource.columns(fromListViewSettings: doc), ["status", "grand_total"])
+        #expect(
+            LiveDataSource.columns(fromListViewSettings: doc) == ["status", "grand_total"])
 
         let empty = Document(raw: ["fields": .string("[]")])
-        XCTAssertNil(LiveDataSource.columns(fromListViewSettings: empty))
+        #expect(LiveDataSource.columns(fromListViewSettings: empty) == nil)
     }
 }
 
-final class DeskURLTests: XCTestCase {
+struct DeskURLTests {
     private let base = URL(string: "https://erp.example.com")!
 
-    func testDeskURLs() {
-        XCTAssertEqual(DeskURL.slug("Sales Invoice"), "sales-invoice")
-        XCTAssertEqual(
-            DeskURL.list(base: base, doctype: "Sales Invoice").absoluteString,
+    @Test func deskURLs() {
+        #expect(DeskURL.slug("Sales Invoice") == "sales-invoice")
+        #expect(
+            DeskURL.list(base: base, doctype: "Sales Invoice").absoluteString ==
             "https://erp.example.com/app/sales-invoice")
-        XCTAssertEqual(
+        #expect(
             DeskURL.document(base: base, doctype: "Sales Invoice", name: "ACC-SINV-2025-00042")
-                .absoluteString,
+                .absoluteString ==
             "https://erp.example.com/app/sales-invoice/ACC-SINV-2025-00042")
-        XCTAssertEqual(
+        #expect(
             DeskURL.queryReport(base: base, reportName: "Profit and Loss Statement")
-                .absoluteString,
+                .absoluteString ==
             "https://erp.example.com/app/query-report/Profit%20and%20Loss%20Statement")
     }
 
-    func testQueryReportCarriesFilters() {
+    @Test func queryReportCarriesFilters() {
         // Desk's own bookmark shape: sorted keys, MultiSelectList arrays as
         // JSON, checks as 1/0 (an explicit 0 kept), empty values dropped.
         let url = DeskURL.queryReport(
@@ -304,25 +306,25 @@ final class DeskURLTests: XCTestCase {
                 "finance_book": .string(""),
                 "party": .null,
             ])
-        XCTAssertEqual(
-            url.absoluteString,
+        #expect(
+            url.absoluteString ==
             "https://erp.example.com/app/query-report/General%20Ledger"
                 + "?account=%5B%221100%20-%20Cash%20%2B%20Bank%20-%20AC%22%5D"
                 + "&company=Acme%20%26%20Co&from_date=2026-01-01"
                 + "&include_default_book_entries=0")
         // URLSearchParams (Desk's reader) sees the original values.
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-        XCTAssertEqual(
-            items?.first { $0.name == "account" }?.value, #"["1100 - Cash + Bank - AC"]"#)
-        XCTAssertEqual(items?.first { $0.name == "company" }?.value, "Acme & Co")
+        #expect(
+            items?.first { $0.name == "account" }?.value == #"["1100 - Cash + Bank - AC"]"#)
+        #expect(items?.first { $0.name == "company" }?.value == "Acme & Co")
 
-        XCTAssertEqual(
+        #expect(
             DeskURL.queryReport(base: base, reportName: "Trial Balance", filters: [:])
-                .absoluteString,
+                .absoluteString ==
             "https://erp.example.com/app/query-report/Trial%20Balance")
     }
 
-    func testListCarriesFilters() {
+    @Test func listCarriesFilters() {
         // Desk's list URL shape: equality bare, other operators as
         // ["op",value], a field repeated per condition, in filter order.
         let url = DeskURL.list(
@@ -335,57 +337,57 @@ final class DeskURLTests: XCTestCase {
                 ListFilter("remarks", "=", .string("[draft]")),
             ])
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        XCTAssertEqual(url.path(), "/app/sales-invoice")
-        XCTAssertEqual(items.map(\.name), [
+        #expect(url.path() == "/app/sales-invoice")
+        #expect(items.map(\.name) == [
             "customer", "posting_date", "posting_date", "status", "remarks",
         ])
-        XCTAssertEqual(items.map(\.value), [
+        #expect(items.map(\.value) == [
             "Acme & Co", #"[">=","2026-01-01"]"#, #"["<=","2026-03-31"]"#,
             #"["in",["Paid","Overdue"]]"#, #"["=","[draft]"]"#,
         ])
-        XCTAssertFalse(url.absoluteString.contains("+"))
+        #expect(!url.absoluteString.contains("+"))
 
-        XCTAssertEqual(
+        #expect(
             DeskURL.tree(base: base, doctype: "Account", filters: ["company": "Acme & Co"])
-                .absoluteString,
+                .absoluteString ==
             "https://erp.example.com/app/account/view/tree?company=Acme%20%26%20Co")
-        XCTAssertEqual(
-            DeskURL.tree(base: base, doctype: "Account").absoluteString,
+        #expect(
+            DeskURL.tree(base: base, doctype: "Account").absoluteString ==
             "https://erp.example.com/app/account/view/tree")
 
         // No filters: Desk clears the ones it remembered for this list.
-        XCTAssertEqual(
-            DeskURL.list(base: base, doctype: "Sales Invoice", filters: []).absoluteString,
+        #expect(
+            DeskURL.list(base: base, doctype: "Sales Invoice", filters: []).absoluteString ==
             "https://erp.example.com/app/sales-invoice?reset_filters=1")
     }
 
-    func testNameNeedingEncoding() {
+    @Test func nameNeedingEncoding() {
         // Account names routinely contain spaces and can contain slashes;
         // both must stay inside one path component.
         let url = DeskURL.document(base: base, doctype: "Account", name: "Repairs / Maintenance - TL")
-        XCTAssertEqual(
-            url.absoluteString,
+        #expect(
+            url.absoluteString ==
             "https://erp.example.com/app/account/Repairs%20%2F%20Maintenance%20-%20TL")
     }
 }
 
-final class FrappeValueTests: XCTestCase {
-    func testBoolCoercions() {
-        XCTAssertEqual(FrappeValue.int(1).boolValue, true)
-        XCTAssertEqual(FrappeValue.int(0).boolValue, false)
-        XCTAssertEqual(FrappeValue.string("1").boolValue, true)
-        XCTAssertEqual(FrappeValue.bool(true).boolValue, true)
-        XCTAssertNil(FrappeValue.null.boolValue)
+struct FrappeValueTests {
+    @Test func boolCoercions() {
+        #expect(FrappeValue.int(1).boolValue == true)
+        #expect(FrappeValue.int(0).boolValue == false)
+        #expect(FrappeValue.string("1").boolValue == true)
+        #expect(FrappeValue.bool(true).boolValue == true)
+        #expect(FrappeValue.null.boolValue == nil)
     }
 
-    func testNumericCoercions() {
-        XCTAssertEqual(FrappeValue.int(7).doubleValue, 7)
-        XCTAssertEqual(FrappeValue.double(7.5).intValue, 7)
-        XCTAssertEqual(FrappeValue.string("7.5").doubleValue, 7.5)
+    @Test func numericCoercions() {
+        #expect(FrappeValue.int(7).doubleValue == 7)
+        #expect(FrappeValue.double(7.5).intValue == 7)
+        #expect(FrappeValue.string("7.5").doubleValue == 7.5)
     }
 }
 
-final class ChangeProbeTests: XCTestCase {
+struct ChangeProbeTests {
     /// A source whose list endpoint returns a single `modified` row, as the
     /// live probe query would.
     private struct StubSource: DataSource {
@@ -402,9 +404,9 @@ final class ChangeProbeTests: XCTestCase {
             _ doctype: String, fields: [String], filters: [ListFilter],
             orderBy: String?, limitStart: Int, limitPageLength: Int
         ) async throws -> [Document] {
-            XCTAssertEqual(fields, ["modified"])
-            XCTAssertEqual(orderBy, "modified desc")
-            XCTAssertEqual(limitPageLength, 1)
+            #expect(fields == ["modified"])
+            #expect(orderBy == "modified desc")
+            #expect(limitPageLength == 1)
             return [Document(raw: ["modified": .string("2026-08-24 10:15:03.120943")])]
         }
         func document(_ doctype: String, name: String) async throws -> Document {
@@ -412,35 +414,35 @@ final class ChangeProbeTests: XCTestCase {
         }
     }
 
-    func testProbeReturnsLatestModified() async throws {
+    @Test func probeReturnsLatestModified() async throws {
         let signal = try await StubSource().latestModified("GL Entry")
-        XCTAssertEqual(signal, "2026-08-24 10:15:03.120943")
+        #expect(signal == "2026-08-24 10:15:03.120943")
     }
 
-    func testDemoHasNoChangeSignal() async throws {
+    @Test func demoHasNoChangeSignal() async throws {
         // Demo fixtures never change; the probe must return nil so screens
         // don't churn.
         let signal = try await DemoDataSource().latestModified("GL Entry")
-        XCTAssertNil(signal)
+        #expect(signal == nil)
     }
 }
 
-final class QuickFilterTests: XCTestCase {
-    func testStandardFilterFieldsFromMeta() throws {
+struct QuickFilterTests {
+    @Test func standardFilterFieldsFromMeta() throws {
         let invoiceMeta = try MetaDecoder.bundle(from: Data(DemoFixtures.salesInvoiceMeta.utf8)).metas[0]
-        XCTAssertEqual(
-            invoiceMeta.standardFilterFields.map(\.fieldname), ["customer", "status"])
+        #expect(
+            invoiceMeta.standardFilterFields.map(\.fieldname) == ["customer", "status"])
 
         let accountMeta = try MetaDecoder.bundle(from: Data(DemoFixtures.accountMeta.utf8)).metas[0]
-        XCTAssertEqual(accountMeta.standardFilterFields.map(\.fieldname), ["root_type"])
+        #expect(accountMeta.standardFilterFields.map(\.fieldname) == ["root_type"])
     }
 
-    func testDemoAppliesEqualityAndLikeFilters() async throws {
+    @Test func demoAppliesEqualityAndLikeFilters() async throws {
         let demo = DemoDataSource()
         let paid = try await demo.list(
             "Sales Invoice", fields: [], filters: [ListFilter("status", "=", .string("Paid"))],
             orderBy: nil, limitStart: 0, limitPageLength: 50)
-        XCTAssertEqual(paid.count, 2)
+        #expect(paid.count == 2)
 
         let northwindPaid = try await demo.list(
             "Sales Invoice", fields: [],
@@ -449,34 +451,34 @@ final class QuickFilterTests: XCTestCase {
                 ListFilter("customer", "=", .string("Northwind Research")),
             ],
             orderBy: nil, limitStart: 0, limitPageLength: 50)
-        XCTAssertEqual(northwindPaid.map(\.name), ["ACC-SINV-2025-00042"])
+        #expect(northwindPaid.map(\.name) == ["ACC-SINV-2025-00042"])
 
         let grant = try await demo.list(
             "Sales Invoice", fields: [],
             filters: [ListFilter("customer_name", "like", .string("%grant%"))],
             orderBy: nil, limitStart: 0, limitPageLength: 50)
-        XCTAssertEqual(grant.count, 1)
+        #expect(grant.count == 1)
     }
 
-    func testDemoSearchLink() async throws {
+    @Test func demoSearchLink() async throws {
         let demo = DemoDataSource()
         let all = try await demo.searchLink(doctype: "Customer", query: "")
-        XCTAssertEqual(all.count, 3)
+        #expect(all.count == 3)
         let north = try await demo.searchLink(doctype: "Customer", query: "north")
-        XCTAssertEqual(north.map(\.value), ["Northwind Research"])
+        #expect(north.map(\.value) == ["Northwind Research"])
     }
 
     /// Regression: the app always calls through `any DataSource`. When
     /// searchLink was extension-only, this dispatched to the empty default
     /// and autocomplete silently returned nothing everywhere.
-    func testSearchLinkDispatchesThroughExistential() async throws {
+    @Test func searchLinkDispatchesThroughExistential() async throws {
         let source: any DataSource = DemoDataSource()
         let results = try await source.searchLink(doctype: "Customer", query: "")
-        XCTAssertEqual(results.count, 3)
+        #expect(results.count == 3)
     }
 }
 
-final class ReportFilterParserTests: XCTestCase {
+struct ReportFilterParserTests {
     /// Shaped like a real ERPNext report script: computed date defaults,
     /// session-company default, select options as newline string, a
     /// function-valued key, reqd/hidden flags.
@@ -525,99 +527,97 @@ final class ReportFilterParserTests: XCTestCase {
         };
         """#
 
-    func testParsesRealisticScript() throws {
-        let defs = try XCTUnwrap(
+    @Test func parsesRealisticScript() throws {
+        let defs = try #require(
             ReportFilterParser.definitions(
                 reportName: "Accounts Receivable Summary", script: script,
                 defaultCompany: "Wind Power LLC"))
-        XCTAssertEqual(defs.count, 6)
+        #expect(defs.count == 6)
 
         let company = defs[0]
-        XCTAssertEqual(company.fieldtype, .link)
-        XCTAssertEqual(company.options, "Company")
-        XCTAssertEqual(company.defaultValue, "Wind Power LLC")
-        XCTAssertTrue(company.required)
+        #expect(company.fieldtype == .link)
+        #expect(company.options == "Company")
+        #expect(company.defaultValue == "Wind Power LLC")
+        #expect(company.required)
 
         let date = defs[1]
-        XCTAssertEqual(date.fieldtype, .date)
+        #expect(date.fieldtype == .date)
         // Computed default resolves to a real yyyy-MM-dd date.
-        XCTAssertNotNil(date.defaultValue)
-        XCTAssertEqual(date.defaultValue?.count, 10)
+        #expect(date.defaultValue != nil)
+        #expect(date.defaultValue?.count == 10)
 
         let ageing = defs[2]
-        XCTAssertEqual(ageing.selectOptions, ["Posting Date", "Due Date"])
-        XCTAssertEqual(ageing.defaultValue, "Due Date")
+        #expect(ageing.selectOptions == ["Posting Date", "Due Date"])
+        #expect(ageing.defaultValue == "Due Date")
 
-        XCTAssertEqual(defs[3].options, "Customer")
-        XCTAssertEqual(defs[4].fieldtype, .check)
-        XCTAssertTrue(defs[5].hidden)
+        #expect(defs[3].options == "Customer")
+        #expect(defs[4].fieldtype == .check)
+        #expect(defs[5].hidden)
     }
 
-    func testBrokenScriptFailsOpen() {
-        XCTAssertNil(
-            ReportFilterParser.definitions(
-                reportName: "X", script: "this is (((not js"))
-        XCTAssertNil(
-            ReportFilterParser.definitions(
-                reportName: "X", script: "frappe.query_reports[\"Y\"] = {};"))
+    @Test func brokenScriptFailsOpen() {
+        #expect(ReportFilterParser.definitions(
+                reportName: "X", script: "this is (((not js") == nil)
+        #expect(ReportFilterParser.definitions(
+                reportName: "X", script: "frappe.query_reports[\"Y\"] = {};") == nil)
     }
 }
 
-final class SortCountAndSnapshotTests: XCTestCase {
-    func testDemoSortAndCount() async throws {
+struct SortCountAndSnapshotTests {
+    @Test func demoSortAndCount() async throws {
         let demo = DemoDataSource()
         let ascending = try await demo.list(
             "Sales Invoice", fields: [], filters: [], orderBy: "posting_date asc",
             limitStart: 0, limitPageLength: 50)
-        XCTAssertEqual(ascending.first?.name, "ACC-SINV-2025-00039")
+        #expect(ascending.first?.name == "ACC-SINV-2025-00039")
         let descending = try await demo.list(
             "Sales Invoice", fields: [], filters: [], orderBy: "grand_total desc",
             limitStart: 0, limitPageLength: 50)
-        XCTAssertEqual(descending.first?.name, "ACC-SINV-2025-00040")
+        #expect(descending.first?.name == "ACC-SINV-2025-00040")
 
         let total = try await demo.count("Sales Invoice", filters: [])
-        XCTAssertEqual(total, 4)
+        #expect(total == 4)
         let paid = try await demo.count(
             "Sales Invoice", filters: [ListFilter("status", "=", .string("Paid"))])
-        XCTAssertEqual(paid, 2)
+        #expect(paid == 2)
     }
 
-    func testReportResultCodableRoundTrip() throws {
+    @Test func reportResultCodableRoundTrip() throws {
         let original = try ReportResult.decode(from: Data(DemoFixtures.profitAndLoss.utf8))
         let encoded = try JSONEncoder().encode(original)
         let decoded = try JSONDecoder().decode(ReportResult.self, from: encoded)
-        XCTAssertEqual(decoded, original)
+        #expect(decoded == original)
     }
 
-    func testChartDecodes() throws {
+    @Test func chartDecodes() throws {
         let result = try ReportResult.decode(from: Data(DemoFixtures.profitAndLoss.utf8))
-        let chart = try XCTUnwrap(result.chart)
-        XCTAssertEqual(chart.type, "bar")
-        XCTAssertEqual(chart.labels.count, 4)
-        XCTAssertEqual(chart.datasets.map(\.name), ["Income", "Expense"])
-        XCTAssertEqual(chart.datasets[0].values[3], 268790.0)
+        let chart = try #require(result.chart)
+        #expect(chart.type == "bar")
+        #expect(chart.labels.count == 4)
+        #expect(chart.datasets.map(\.name) == ["Income", "Expense"])
+        #expect(chart.datasets[0].values[3] == 268790.0)
     }
 
-    func testDemoGlobalSearch() async throws {
+    @Test func demoGlobalSearch() async throws {
         let demo = DemoDataSource()
         let hits = try await demo.globalSearch(query: "northwind")
-        XCTAssertEqual(hits.count, 2)
-        XCTAssertEqual(hits.first?.doctype, "Sales Invoice")
+        #expect(hits.count == 2)
+        #expect(hits.first?.doctype == "Sales Invoice")
         let accounts = try await demo.globalSearch(query: "rent")
-        XCTAssertEqual(accounts.map(\.name), ["Rent - WPL"])
+        #expect(accounts.map(\.name) == ["Rent - WPL"])
         let empty = try await demo.globalSearch(query: "")
-        XCTAssertTrue(empty.isEmpty)
+        #expect(empty.isEmpty)
     }
 
-    func testDemoReportsCatalog() async throws {
+    @Test func demoReportsCatalog() async throws {
         let reports = try await DemoDataSource().reports()
-        XCTAssertEqual(reports.count, 5)
-        XCTAssertEqual(reports.first?.module, "Accounts")
+        #expect(reports.count == 5)
+        #expect(reports.first?.module == "Accounts")
     }
 }
 
-final class WriteClientTests: XCTestCase {
-    func testOpenCountParsingBothDialects() throws {
+struct WriteClientTests {
+    @Test func openCountParsingBothDialects() throws {
         let modern = """
             {"message": {"count": {
               "external_links_found": [
@@ -630,37 +630,37 @@ final class WriteClientTests: XCTestCase {
                  "names": ["SO-1", "SO-2"]}
               ]}}}
             """
-        let counts = try XCTUnwrap(LiveDataSource.parseOpenCounts(Data(modern.utf8)))
-        XCTAssertEqual(counts["Purchase Order"], LinkCount(total: 37, open: 13))
-        XCTAssertEqual(counts["Supplier Quotation"], LinkCount(total: 28, open: 0))
+        let counts = try #require(LiveDataSource.parseOpenCounts(Data(modern.utf8)))
+        #expect(counts["Purchase Order"] == LinkCount(total: 37, open: 13))
+        #expect(counts["Supplier Quotation"] == LinkCount(total: 28, open: 0))
         // "?" (statement timeout) parses as no total rather than zero.
-        XCTAssertEqual(counts["Stock Entry"], LinkCount(total: nil, open: 0))
-        XCTAssertEqual(
-            counts["Sales Order"],
+        #expect(counts["Stock Entry"] == LinkCount(total: nil, open: 0))
+        #expect(
+            counts["Sales Order"] ==
             LinkCount(total: 2, open: 0, names: ["SO-1", "SO-2"]))
 
         let legacy = """
             {"message": {"count": [
               {"name": "Payment Entry", "count": 2, "open_count": 1}]}}
             """
-        let legacyCounts = try XCTUnwrap(LiveDataSource.parseOpenCounts(Data(legacy.utf8)))
-        XCTAssertEqual(legacyCounts["Payment Entry"], LinkCount(total: 2, open: 1))
+        let legacyCounts = try #require(LiveDataSource.parseOpenCounts(Data(legacy.utf8)))
+        #expect(legacyCounts["Payment Entry"] == LinkCount(total: 2, open: 1))
     }
 
-    func testDashboardSpecParsing() throws {
+    @Test func dashboardSpecParsing() throws {
         let bundle = try MetaDecoder.bundle(from: Data(DemoFixtures.salesInvoiceMeta.utf8))
-        let spec = try XCTUnwrap(bundle.metas.first?.dashboard)
-        XCTAssertEqual(spec.transactions.map(\.label), ["Payment", "Reference", "Returns"])
-        XCTAssertEqual(spec.transactions[0].doctypes, ["Payment Entry", "Journal Entry"])
+        let spec = try #require(bundle.metas.first?.dashboard)
+        #expect(spec.transactions.map(\.label) == ["Payment", "Reference", "Returns"])
+        #expect(spec.transactions[0].doctypes == ["Payment Entry", "Journal Entry"])
         // Non-standard fieldname override wins over the default fieldname.
-        XCTAssertEqual(
-            spec.filters(linking: "Payment Entry", to: "SI-1"),
+        #expect(
+            spec.filters(linking: "Payment Entry", to: "SI-1") ==
             ["reference_name": "SI-1"])
-        XCTAssertEqual(
-            spec.filters(linking: "Sales Invoice", to: "SI-1"), ["return_against": "SI-1"])
+        #expect(
+            spec.filters(linking: "Sales Invoice", to: "SI-1") == ["return_against": "SI-1"])
         // Internal links produce no list filters — their names come from the doc.
-        XCTAssertNil(spec.filters(linking: "Sales Order", to: "SI-1"))
-        XCTAssertEqual(spec.internalLinks["Sales Order"], ["items", "sales_order"])
+        #expect(spec.filters(linking: "Sales Order", to: "SI-1") == nil)
+        #expect(spec.internalLinks["Sales Order"] == ["items", "sales_order"])
 
         // Dynamic links add the party_type-style second filter.
         let supplierDashboard = """
@@ -670,8 +670,8 @@ final class WriteClientTests: XCTestCase {
              "transactions": [{"label": "Payments", "items": ["Payment Entry"]}]}
             """
         let party = DashboardSpec(raw: try FrappeValue.decode(from: Data(supplierDashboard.utf8)))
-        XCTAssertEqual(
-            party?.filters(linking: "Payment Entry", to: "ACME"),
+        #expect(
+            party?.filters(linking: "Payment Entry", to: "ACME") ==
             ["party": "ACME", "party_type": "Supplier"])
 
         // Report groups alone make a dashboard; each opens with the document
@@ -681,81 +681,81 @@ final class WriteClientTests: XCTestCase {
              "non_standard_fieldnames": {"Other Report": "icp"},
              "reports": [{"label": "Schedules", "items": ["Incurred Cost Proposal Schedules"]}]}
             """
-        let proposal = try XCTUnwrap(
+        let proposal = try #require(
             DashboardSpec(raw: try FrappeValue.decode(from: Data(proposalDashboard.utf8))))
-        XCTAssertEqual(proposal.reports.map(\.label), ["Schedules"])
-        XCTAssertEqual(proposal.reports[0].doctypes, ["Incurred Cost Proposal Schedules"])
-        XCTAssertEqual(proposal.reportFieldname(for: "Incurred Cost Proposal Schedules"), "proposal")
-        XCTAssertEqual(proposal.reportFieldname(for: "Other Report"), "icp")
+        #expect(proposal.reports.map(\.label) == ["Schedules"])
+        #expect(proposal.reports[0].doctypes == ["Incurred Cost Proposal Schedules"])
+        #expect(proposal.reportFieldname(for: "Incurred Cost Proposal Schedules") == "proposal")
+        #expect(proposal.reportFieldname(for: "Other Report") == "icp")
     }
 
-    func testUserSettingsSortMerge() throws {
+    @Test func userSettingsSortMerge() throws {
         let existing = #"{"GridView": {"Sales Invoice Item": [{"fieldname": "item_code"}]}, "List": {"sort_by": "modified", "sort_order": "desc"}}"#
         let merged = WriteSession.mergedListSort(
             into: existing, sortBy: "posting_date", descending: false)
         // The GridView blob survives the sort write untouched.
-        XCTAssertNotNil(merged["GridView"]?.objectValue?["Sales Invoice Item"])
-        XCTAssertEqual(
-            merged["List"]?.objectValue?["sort_by"]?.stringValue, "posting_date")
-        XCTAssertEqual(merged["List"]?.objectValue?["sort_order"]?.stringValue, "asc")
+        #expect(merged["GridView"]?.objectValue?["Sales Invoice Item"] != nil)
+        #expect(
+            merged["List"]?.objectValue?["sort_by"]?.stringValue == "posting_date")
+        #expect(merged["List"]?.objectValue?["sort_order"]?.stringValue == "asc")
         // No existing blob: a fresh settings object.
         let fresh = WriteSession.mergedListSort(into: nil, sortBy: "name", descending: true)
-        XCTAssertEqual(fresh["List"]?.objectValue?["sort_order"]?.stringValue, "desc")
+        #expect(fresh["List"]?.objectValue?["sort_order"]?.stringValue == "desc")
     }
 
-    func testBulkParameterShaping() throws {
-        XCTAssertEqual(
-            WriteSession.jsonList(["ACC-SINV-2025-00042", "ACC-SINV-2025-00041"]),
+    @Test func bulkParameterShaping() throws {
+        #expect(
+            WriteSession.jsonList(["ACC-SINV-2025-00042", "ACC-SINV-2025-00041"]) ==
             #"["ACC-SINV-2025-00042","ACC-SINV-2025-00041"]"#)
-        XCTAssertEqual(WriteSession.jsonList([]), "[]")
+        #expect(WriteSession.jsonList([]) == "[]")
     }
 
-    func testAmendSeed() throws {
+    @Test func amendSeed() throws {
         let doc = try Document.list(from: Data(DemoFixtures.salesInvoiceDocs.utf8))[0]
         let seed = WriteSession.draftCopy(
             of: doc.raw, doctype: "Sales Invoice", amendedFrom: doc.name)
-        XCTAssertEqual(seed["amended_from"]?.stringValue, "ACC-SINV-2025-00042")
-        XCTAssertNil(seed["name"])
-        XCTAssertNil(seed["docstatus"])
-        XCTAssertEqual(seed["doctype"]?.stringValue, "Sales Invoice")
+        #expect(seed["amended_from"]?.stringValue == "ACC-SINV-2025-00042")
+        #expect(seed["name"] == nil)
+        #expect(seed["docstatus"] == nil)
+        #expect(seed["doctype"]?.stringValue == "Sales Invoice")
     }
 
-    func testDuplicableRawStripsSystemFields() throws {
+    @Test func duplicableRawStripsSystemFields() throws {
         let doc = try Document.list(from: Data(DemoFixtures.salesInvoiceDocs.utf8))[0]
         let copy = WriteSession.duplicableRaw(doc.raw, doctype: "Sales Invoice")
-        XCTAssertNil(copy["name"])
-        XCTAssertNil(copy["docstatus"])
-        XCTAssertNil(copy["_assign"])
-        XCTAssertEqual(copy["doctype"]?.stringValue, "Sales Invoice")
-        XCTAssertEqual(copy["customer"]?.stringValue, "Northwind Research")
-        let items = try XCTUnwrap(copy["items"]?.arrayValue)
-        XCTAssertEqual(items.count, 3)
-        XCTAssertNil(items[0].objectValue?["name"])
-        XCTAssertEqual(items[0].objectValue?["item_code"]?.stringValue, "WT-1000")
+        #expect(copy["name"] == nil)
+        #expect(copy["docstatus"] == nil)
+        #expect(copy["_assign"] == nil)
+        #expect(copy["doctype"]?.stringValue == "Sales Invoice")
+        #expect(copy["customer"]?.stringValue == "Northwind Research")
+        let items = try #require(copy["items"]?.arrayValue)
+        #expect(items.count == 3)
+        #expect(items[0].objectValue?["name"] == nil)
+        #expect(items[0].objectValue?["item_code"]?.stringValue == "WT-1000")
     }
 
 
-    func testMultipartBodyShape() {
+    @Test func multipartBodyShape() {
         let body = WriteClient.multipartBody(
             boundary: "B", fileName: "a b.pdf", fileData: Data("XYZ".utf8),
             fields: ["doctype": "Sales Invoice", "docname": "SINV-1", "is_private": "1"])
         let text = String(decoding: body, as: UTF8.self)
-        XCTAssertTrue(text.contains("--B\r\nContent-Disposition: form-data; name=\"doctype\"\r\n\r\nSales Invoice\r\n"))
-        XCTAssertTrue(text.contains("name=\"file\"; filename=\"a b.pdf\""))
-        XCTAssertTrue(text.contains("XYZ\r\n--B--\r\n"))
-        XCTAssertTrue(text.hasSuffix("--B--\r\n"))
+        #expect(text.contains("--B\r\nContent-Disposition: form-data; name=\"doctype\"\r\n\r\nSales Invoice\r\n"))
+        #expect(text.contains("name=\"file\"; filename=\"a b.pdf\""))
+        #expect(text.contains("XYZ\r\n--B--\r\n"))
+        #expect(text.hasSuffix("--B--\r\n"))
     }
 }
 
-final class DemoDataSourceTests: XCTestCase {
-    func testDemoServesEveryFixtureThroughTheLivePipeline() async throws {
+struct DemoDataSourceTests {
+    @Test func demoServesEveryFixtureThroughTheLivePipeline() async throws {
         let demo = DemoDataSource()
         _ = try await demo.companies()
         _ = try await demo.fiscalYears()
         let pnl = try await demo.runReport(
             StandardReports.profitAndLoss.name,
             filters: StandardReports.profitAndLoss.filters(for: FinancialFilterState()))
-        XCTAssertFalse(pnl.rows.isEmpty)
+        #expect(!pnl.rows.isEmpty)
         _ = try await demo.runReport(StandardReports.balanceSheet.name, filters: [:])
         _ = try await demo.metaBundle(for: "Account")
         _ = try await demo.metaBundle(for: "Sales Invoice")
@@ -763,76 +763,76 @@ final class DemoDataSourceTests: XCTestCase {
         let invoices = try await demo.list(
             "Sales Invoice", fields: [], filters: [], orderBy: nil, limitStart: 0,
             limitPageLength: 20)
-        XCTAssertEqual(invoices.count, 4)
+        #expect(invoices.count == 4)
 
         let invoice = try await demo.document("Sales Invoice", name: "ACC-SINV-2025-00042")
         let meta = try await demo.metaBundle(for: "Sales Invoice").metas[0]
-        let itemsField = try XCTUnwrap(meta.field(named: "items"))
-        XCTAssertEqual(invoice.childRows(for: itemsField).count, 3)
+        let itemsField = try #require(meta.field(named: "items"))
+        #expect(invoice.childRows(for: itemsField).count == 3)
     }
 }
 
-final class FinancialPeriodsTests: XCTestCase {
-    func testQuarterlyCalendarYear() {
+struct FinancialPeriodsTests {
+    @Test func quarterlyCalendarYear() {
         let periods = FinancialPeriods.periods(
             spanStart: "2025-01-01", spanEnd: "2025-12-31",
             periodicity: .quarterly, alignsFirstPeriodToMonth: false)
-        XCTAssertEqual(periods.map(\.key), ["mar_2025", "jun_2025", "sep_2025", "dec_2025"])
-        XCTAssertEqual(periods.first?.fromDate, "2025-01-01")
-        XCTAssertEqual(periods.first?.toDate, "2025-03-31")
-        XCTAssertEqual(periods.last?.fromDate, "2025-10-01")
-        XCTAssertEqual(periods.last?.toDate, "2025-12-31")
+        #expect(periods.map(\.key) == ["mar_2025", "jun_2025", "sep_2025", "dec_2025"])
+        #expect(periods.first?.fromDate == "2025-01-01")
+        #expect(periods.first?.toDate == "2025-03-31")
+        #expect(periods.last?.fromDate == "2025-10-01")
+        #expect(periods.last?.toDate == "2025-12-31")
     }
 
-    func testMonthlyOffsetFiscalYear() {
+    @Test func monthlyOffsetFiscalYear() {
         // An Apr–Mar fiscal year: keys cross the calendar-year boundary.
         let periods = FinancialPeriods.periods(
             spanStart: "2025-04-01", spanEnd: "2026-03-31",
             periodicity: .monthly, alignsFirstPeriodToMonth: false)
-        XCTAssertEqual(periods.count, 12)
-        XCTAssertEqual(periods.first?.key, "apr_2025")
-        XCTAssertEqual(periods.last?.key, "mar_2026")
-        XCTAssertEqual(periods[9].fromDate, "2026-01-01")
-        XCTAssertEqual(periods[9].toDate, "2026-01-31")
+        #expect(periods.count == 12)
+        #expect(periods.first?.key == "apr_2025")
+        #expect(periods.last?.key == "mar_2026")
+        #expect(periods[9].fromDate == "2026-01-01")
+        #expect(periods[9].toDate == "2026-01-31")
     }
 
-    func testDateRangeFirstPeriodEndsAtMonthBoundary() {
+    @Test func dateRangeFirstPeriodEndsAtMonthBoundary() {
         // Server: the first Date Range period runs from the raw start date to
         // add_months(get_first_day(start), n) - 1 day.
         let monthly = FinancialPeriods.periods(
             spanStart: "2025-01-15", spanEnd: "2025-04-30",
             periodicity: .monthly, alignsFirstPeriodToMonth: true)
-        XCTAssertEqual(monthly.map(\.key), ["jan_2025", "feb_2025", "mar_2025", "apr_2025"])
-        XCTAssertEqual(monthly.first?.fromDate, "2025-01-15")
-        XCTAssertEqual(monthly.first?.toDate, "2025-01-31")
-        XCTAssertEqual(monthly[1].fromDate, "2025-02-01")
+        #expect(monthly.map(\.key) == ["jan_2025", "feb_2025", "mar_2025", "apr_2025"])
+        #expect(monthly.first?.fromDate == "2025-01-15")
+        #expect(monthly.first?.toDate == "2025-01-31")
+        #expect(monthly[1].fromDate == "2025-02-01")
 
         let quarterly = FinancialPeriods.periods(
             spanStart: "2025-01-15", spanEnd: "2025-04-30",
             periodicity: .quarterly, alignsFirstPeriodToMonth: true)
-        XCTAssertEqual(quarterly.map(\.key), ["mar_2025", "apr_2025"])
-        XCTAssertEqual(quarterly[1].fromDate, "2025-04-01")
-        XCTAssertEqual(quarterly[1].toDate, "2025-04-30")
+        #expect(quarterly.map(\.key) == ["mar_2025", "apr_2025"])
+        #expect(quarterly[1].fromDate == "2025-04-01")
+        #expect(quarterly[1].toDate == "2025-04-30")
     }
 
-    func testFinalPeriodClampsToSpanEnd() {
+    @Test func finalPeriodClampsToSpanEnd() {
         // Yearly periodicity over a 15-month span: the second "year" is the
         // 3-month remainder, exactly as the server clamps it.
         let periods = FinancialPeriods.periods(
             spanStart: "2025-01-01", spanEnd: "2026-03-31",
             periodicity: .yearly, alignsFirstPeriodToMonth: false)
-        XCTAssertEqual(periods.map(\.key), ["dec_2025", "mar_2026"])
-        XCTAssertEqual(periods.last?.fromDate, "2026-01-01")
-        XCTAssertEqual(periods.last?.toDate, "2026-03-31")
+        #expect(periods.map(\.key) == ["dec_2025", "mar_2026"])
+        #expect(periods.last?.fromDate == "2026-01-01")
+        #expect(periods.last?.toDate == "2026-03-31")
     }
 
-    func testDegenerateSpansAreEmpty() {
-        XCTAssertTrue(
+    @Test func degenerateSpansAreEmpty() {
+        #expect(
             FinancialPeriods.periods(
                 spanStart: "2025-06-30", spanEnd: "2025-01-01",
                 periodicity: .monthly, alignsFirstPeriodToMonth: false
             ).isEmpty)
-        XCTAssertTrue(
+        #expect(
             FinancialPeriods.periods(
                 spanStart: "garbage", spanEnd: "2025-01-01",
                 periodicity: .monthly, alignsFirstPeriodToMonth: false
@@ -840,32 +840,32 @@ final class FinancialPeriodsTests: XCTestCase {
     }
 }
 
-final class GeneralLedgerFilterStateTests: XCTestCase {
-    func testRouteOptionsRoundTrip() {
+struct GeneralLedgerFilterStateTests {
+    @Test func routeOptionsRoundTrip() {
         let state = GeneralLedgerFilterState(
             fromDate: "2025-10-01", toDate: "2025-12-31", account: "Marketing - WPL",
             project: "Turbine Retrofit", costCenter: "Main - WPL",
             financeBook: "Consolidated", presentationCurrency: "EUR",
             includeDefaultBookEntries: false)
-        XCTAssertEqual(GeneralLedgerFilterState(routeOptions: state.routeOptions), state)
-        XCTAssertEqual(GeneralLedgerFilterState(routeOptions: [:]), GeneralLedgerFilterState())
+        #expect(GeneralLedgerFilterState(routeOptions: state.routeOptions) == state)
+        #expect(GeneralLedgerFilterState(routeOptions: [:]) == GeneralLedgerFilterState())
 
         // Several accounts/projects: the first is the edited one, the rest
         // ride along and round-trip as one MultiSelectList each.
         let wide = GeneralLedgerFilterState(
             account: "5000 - Direct Costs - TL", project: "P1",
             additionalAccounts: ["5100 - Other - TL"], additionalProjects: ["P2", "P3"])
-        XCTAssertEqual(
-            wide.routeOptions["account"],
+        #expect(
+            wide.routeOptions["account"] ==
             .array([.string("5000 - Direct Costs - TL"), .string("5100 - Other - TL")]))
-        XCTAssertEqual(GeneralLedgerFilterState(routeOptions: wide.routeOptions), wide)
-        XCTAssertTrue(wide.hasAdvancedFilters)
+        #expect(GeneralLedgerFilterState(routeOptions: wide.routeOptions) == wide)
+        #expect(wide.hasAdvancedFilters)
         var filters: [String: FrappeValue] = [:]
         wide.apply(to: &filters)
-        XCTAssertEqual(filters["project"], .array([.string("P1"), .string("P2"), .string("P3")]))
+        #expect(filters["project"] == .array([.string("P1"), .string("P2"), .string("P3")]))
     }
 
-    func testApplySendsDeskWireShapes() {
+    @Test func applySendsDeskWireShapes() {
         var filters: [String: FrappeValue] = [
             "company": .string("Wind Power LLC"),
             "from_date": .string("2025-01-01"),
@@ -877,27 +877,27 @@ final class GeneralLedgerFilterStateTests: XCTestCase {
         state.apply(to: &filters)
 
         // Explicit dates override the fiscal-year fallback; unset ones keep it.
-        XCTAssertEqual(filters["from_date"], .string("2025-10-01"))
-        XCTAssertEqual(filters["to_date"], .string("2025-12-31"))
+        #expect(filters["from_date"] == .string("2025-10-01"))
+        #expect(filters["to_date"] == .string("2025-12-31"))
         // Scoping filters travel as one-element MultiSelectList arrays.
-        XCTAssertEqual(filters["account"], .array([.string("Marketing - WPL")]))
-        XCTAssertNil(filters["project"])
+        #expect(filters["account"] == .array([.string("Marketing - WPL")]))
+        #expect(filters["project"] == nil)
         // Both grouping spellings: group_by (≤ v15) and categorize_by (v16).
-        XCTAssertEqual(filters["group_by"], .string("Group by Voucher (Consolidated)"))
-        XCTAssertEqual(
-            filters["categorize_by"], .string("Categorize by Voucher (Consolidated)"))
-        XCTAssertEqual(filters["include_default_book_entries"], .int(1))
+        #expect(filters["group_by"] == .string("Group by Voucher (Consolidated)"))
+        #expect(
+            filters["categorize_by"] == .string("Categorize by Voucher (Consolidated)"))
+        #expect(filters["include_default_book_entries"] == .int(1))
     }
 }
 
-final class ReportDrillRulesTests: XCTestCase {
+struct ReportDrillRulesTests {
     private let numeric = ReportColumn(
         value: .object([
             "fieldname": .string("outstanding"), "label": .string("Outstanding Amount"),
             "fieldtype": .string("Currency"),
         ]), index: 1)!
 
-    func testReceivableSummaryDrillsToDetail() {
+    @Test func receivableSummaryDrillsToDetail() {
         let drill = ReportDrillRules.drill(
             report: "Accounts Receivable Summary",
             row: ["party": .string("Grant Plastics Ltd."), "outstanding": .double(1200)],
@@ -908,23 +908,21 @@ final class ReportDrillRulesTests: XCTestCase {
                 "party_type": .string("Customer"),
                 "cost_center": .array([.string("Main - WPL")]),
             ])
-        XCTAssertEqual(drill?.report, "Accounts Receivable")
-        XCTAssertEqual(drill?.options["party"], .array([.string("Grant Plastics Ltd.")]))
-        XCTAssertEqual(drill?.options["report_date"], .string("2025-12-31"))
-        XCTAssertEqual(drill?.options["cost_center"], .array([.string("Main - WPL")]))
+        #expect(drill?.report == "Accounts Receivable")
+        #expect(drill?.options["party"] == .array([.string("Grant Plastics Ltd.")]))
+        #expect(drill?.options["report_date"] == .string("2025-12-31"))
+        #expect(drill?.options["cost_center"] == .array([.string("Main - WPL")]))
 
         // Text cells and total rows don't drill.
-        XCTAssertNil(
-            ReportDrillRules.drill(
+        #expect(ReportDrillRules.drill(
                 report: "Accounts Receivable Summary",
-                row: ["party": .string("Grant Plastics Ltd.")], column: nil, filters: [:]))
-        XCTAssertNil(
-            ReportDrillRules.drill(
+                row: ["party": .string("Grant Plastics Ltd.")], column: nil, filters: [:]) == nil)
+        #expect(ReportDrillRules.drill(
                 report: "Accounts Receivable Summary",
-                row: ["party": .string("'Total'")], column: numeric, filters: [:]))
+                row: ["party": .string("'Total'")], column: numeric, filters: [:]) == nil)
     }
 
-    func testStockBalanceDrillsToStockLedger() {
+    @Test func stockBalanceDrillsToStockLedger() {
         let drill = ReportDrillRules.drill(
             report: "Stock Balance",
             row: [
@@ -937,13 +935,13 @@ final class ReportDrillRulesTests: XCTestCase {
                 "company": .string("Wind Power LLC"),
                 "from_date": .string("2025-01-01"), "to_date": .string("2025-12-31"),
             ])
-        XCTAssertEqual(drill?.report, "Stock Ledger")
-        XCTAssertEqual(drill?.options["item_code"], .string("TURBINE-BLADE"))
-        XCTAssertEqual(drill?.options["warehouse"], .string("Stores - WPL"))
-        XCTAssertEqual(drill?.options["from_date"], .string("2025-01-01"))
+        #expect(drill?.report == "Stock Ledger")
+        #expect(drill?.options["item_code"] == .string("TURBINE-BLADE"))
+        #expect(drill?.options["warehouse"] == .string("Stores - WPL"))
+        #expect(drill?.options["from_date"] == .string("2025-01-01"))
     }
 
-    func testTrialBalanceForPartyDrillsToGL() {
+    @Test func trialBalanceForPartyDrillsToGL() {
         let drill = ReportDrillRules.drill(
             report: "Trial Balance for Party",
             row: ["party": .string("Northwind Research")],
@@ -953,12 +951,12 @@ final class ReportDrillRulesTests: XCTestCase {
                 "from_date": .string("2025-01-01"), "to_date": .string("2025-12-31"),
                 "party_type": .string("Customer"),
             ])
-        XCTAssertEqual(drill?.report, "General Ledger")
-        XCTAssertEqual(drill?.options["party"], .array([.string("Northwind Research")]))
-        XCTAssertEqual(drill?.options["party_type"], .string("Customer"))
+        #expect(drill?.report == "General Ledger")
+        #expect(drill?.options["party"] == .array([.string("Northwind Research")]))
+        #expect(drill?.options["party_type"] == .string("Customer"))
     }
 
-    func testBudgetVarianceActualColumnParsing() {
+    @Test func budgetVarianceActualColumnParsing() {
         // Offset fiscal year: Jan belongs to the FY's closing calendar year.
         let years = [FiscalYear(name: "2025-2026", startDate: "2025-04-01", endDate: "2026-03-31")]
         let actualJan = ReportColumn(
@@ -976,17 +974,17 @@ final class ReportDrillRulesTests: XCTestCase {
         let drill = ReportDrillRules.drill(
             report: "Budget Variance Report", row: row, column: actualJan,
             filters: filters, fiscalYears: years)
-        XCTAssertEqual(drill?.report, "General Ledger")
-        XCTAssertEqual(drill?.options["from_date"], .string("2026-01-01"))
-        XCTAssertEqual(drill?.options["to_date"], .string("2026-01-31"))
-        XCTAssertEqual(drill?.options["cost_center"], .array([.string("Main - WPL")]))
-        XCTAssertEqual(drill?.options["account"], .array([.string("Marketing - WPL")]))
+        #expect(drill?.report == "General Ledger")
+        #expect(drill?.options["from_date"] == .string("2026-01-01"))
+        #expect(drill?.options["to_date"] == .string("2026-01-31"))
+        #expect(drill?.options["cost_center"] == .array([.string("Main - WPL")]))
+        #expect(drill?.options["account"] == .array([.string("Marketing - WPL")]))
 
         // Quarterly suffix spans months; yearly has no suffix.
-        XCTAssertEqual(
-            ReportDrillRules.monthSpan("Oct-Dec", in: years[0])?.start, "2025-10-01")
-        XCTAssertEqual(
-            ReportDrillRules.monthSpan("Oct-Dec", in: years[0])?.end, "2025-12-31")
+        #expect(
+            ReportDrillRules.monthSpan("Oct-Dec", in: years[0])?.start == "2025-10-01")
+        #expect(
+            ReportDrillRules.monthSpan("Oct-Dec", in: years[0])?.end == "2025-12-31")
         let yearly = ReportColumn(
             value: .object([
                 "fieldname": .string("actual_2025_2026"),
@@ -996,8 +994,8 @@ final class ReportDrillRulesTests: XCTestCase {
         let yearlyDrill = ReportDrillRules.drill(
             report: "Budget Variance Report", row: row, column: yearly,
             filters: filters, fiscalYears: years)
-        XCTAssertEqual(yearlyDrill?.options["from_date"], .string("2025-04-01"))
-        XCTAssertEqual(yearlyDrill?.options["to_date"], .string("2026-03-31"))
+        #expect(yearlyDrill?.options["from_date"] == .string("2025-04-01"))
+        #expect(yearlyDrill?.options["to_date"] == .string("2026-03-31"))
 
         // Budget columns never drill (not ledger-backed).
         let budget = ReportColumn(
@@ -1006,22 +1004,21 @@ final class ReportDrillRulesTests: XCTestCase {
                 "label": .string("Budget (Jan) 2025-2026"),
                 "fieldtype": .string("Float"),
             ]), index: 2)!
-        XCTAssertNil(
-            ReportDrillRules.drill(
+        #expect(ReportDrillRules.drill(
                 report: "Budget Variance Report", row: row, column: budget,
-                filters: filters, fiscalYears: years))
+                filters: filters, fiscalYears: years) == nil)
     }
 
-    func testCategorizeByTravelsBothSpellings() {
+    @Test func categorizeByTravelsBothSpellings() {
         var filters: [String: FrappeValue] = [:]
         var state = GeneralLedgerFilterState()
         state.categorizeBy = "Account"
         state.apply(to: &filters)
-        XCTAssertEqual(filters["group_by"], .string("Group by Account"))
-        XCTAssertEqual(filters["categorize_by"], .string("Categorize by Account"))
+        #expect(filters["group_by"] == .string("Group by Account"))
+        #expect(filters["categorize_by"] == .string("Categorize by Account"))
     }
 
-    func testMultiSelectListFilterParses() throws {
+    @Test func multiSelectListFilterParses() throws {
         // frappe.provide leads Desk's heavier report scripts (Accounts
         // Receivable et al) — the stub must survive it.
         let script = #"""
@@ -1034,26 +1031,26 @@ final class ReportDrillRulesTests: XCTestCase {
             };
             erpnext.utils.add_dimensions("Party Demo", 9);
             """#
-        let definitions = try XCTUnwrap(
+        let definitions = try #require(
             ReportFilterParser.definitions(reportName: "Party Demo", script: script))
-        XCTAssertEqual(definitions.count, 2)
-        XCTAssertFalse(definitions[0].isMultiSelect)
-        XCTAssertTrue(definitions[1].isMultiSelect)
+        #expect(definitions.count == 2)
+        #expect(!definitions[0].isMultiSelect)
+        #expect(definitions[1].isMultiSelect)
     }
 }
 
-final class ReportLinkTests: XCTestCase {
+struct ReportLinkTests {
     private func link(_ json: String) throws -> ReportLink? {
         ReportLink(value: try FrappeValue.decode(from: Data(json.utf8)))
     }
 
-    func testFiveShapesDecode() throws {
-        XCTAssertEqual(
-            try link(#"{"doctype": "Account", "name": "7010 - O/H Rent - TL"}"#),
+    @Test func fiveShapesDecode() throws {
+        #expect(
+            try link(#"{"doctype": "Account", "name": "7010 - O/H Rent - TL"}"#) ==
             .document(doctype: "Account", name: "7010 - O/H Rent - TL"))
         // List filters: bare values are equality, [op, value] carries its operator.
-        XCTAssertEqual(
-            try link(#"{"list": "Sales Invoice", "filters": {"project": "P1", "docstatus": 1, "posting_date": ["<=", "2025-12-31"]}}"#),
+        #expect(
+            try link(#"{"list": "Sales Invoice", "filters": {"project": "P1", "docstatus": 1, "posting_date": ["<=", "2025-12-31"]}}"#) ==
             .list(
                 doctype: "Sales Invoice",
                 filters: [
@@ -1061,33 +1058,39 @@ final class ReportLinkTests: XCTestCase {
                     ListFilter("posting_date", "<=", .string("2025-12-31")),
                     ListFilter("project", "=", .string("P1")),
                 ]))
-        XCTAssertEqual(
-            try link(#"{"list": "Purchase Order", "filters": {"name": ["in", ["PO1", "PO2"]]}}"#),
+        #expect(
+            try link(#"{"list": "Purchase Order", "filters": {"name": ["in", ["PO1", "PO2"]]}}"#) ==
             .list(doctype: "Purchase Order", filters: [ListFilter("name", "in", .array([.string("PO1"), .string("PO2")]))]))
-        let ledger = try XCTUnwrap(
+        let ledger = try #require(
             try link(#"{"ledger": {"account": ["5000 - Direct Costs - TL"], "project": ["P1", "P2"], "from_date": "2025-01-01", "to_date": "2025-12-31"}}"#))
-        guard case .ledger(let scope) = ledger else { return XCTFail("not a ledger link") }
-        XCTAssertEqual(scope.accounts, ["5000 - Direct Costs - TL"])
-        XCTAssertEqual(scope.projects, ["P1", "P2"])
-        XCTAssertEqual(scope.filterState.account, "5000 - Direct Costs - TL")
-        XCTAssertEqual(scope.filterState.additionalProjects, ["P2"])
-        XCTAssertEqual(scope.filterState.toDate, "2025-12-31")
+        guard case .ledger(let scope) = ledger else {
+            Issue.record("not a ledger link")
+            return
+        }
+        #expect(scope.accounts == ["5000 - Direct Costs - TL"])
+        #expect(scope.projects == ["P1", "P2"])
+        #expect(scope.filterState.account == "5000 - Direct Costs - TL")
+        #expect(scope.filterState.additionalProjects == ["P2"])
+        #expect(scope.filterState.toDate == "2025-12-31")
         // A bare string account is one entry.
-        guard case .ledger(let single) = try XCTUnwrap(try link(#"{"ledger": {"account": "A", "project": "P"}}"#))
-        else { return XCTFail("not a ledger link") }
-        XCTAssertEqual(single.accounts, ["A"])
-        XCTAssertEqual(single.projects, ["P"])
-        XCTAssertEqual(
-            try link(#"{"report": "Cost Allocation Validation", "filters": {"cost_pool": "Overhead", "only_violations": 0}}"#),
+        guard case .ledger(let single) = try #require(try link(#"{"ledger": {"account": "A", "project": "P"}}"#))
+        else {
+            Issue.record("not a ledger link")
+            return
+        }
+        #expect(single.accounts == ["A"])
+        #expect(single.projects == ["P"])
+        #expect(
+            try link(#"{"report": "Cost Allocation Validation", "filters": {"cost_pool": "Overhead", "only_violations": 0}}"#) ==
             .report(name: "Cost Allocation Validation", filters: ["cost_pool": .string("Overhead"), "only_violations": .int(0)]))
-        XCTAssertEqual(
-            try link(#"{"filters": {"schedule": "H · Direct Costs by Contract/Subcontract"}}"#),
+        #expect(
+            try link(#"{"filters": {"schedule": "H · Direct Costs by Contract/Subcontract"}}"#) ==
             .filters(["schedule": .string("H · Direct Costs by Contract/Subcontract")]))
-        XCTAssertNil(try link(#"{"unknown": 1}"#))
-        XCTAssertNil(ReportLink(value: nil))
+        #expect(try link(#"{"unknown": 1}"#) == nil)
+        #expect(ReportLink(value: nil) == nil)
     }
 
-    func testRowsCarryLinksAlignmentAndEmphasis() throws {
+    @Test func rowsCarryLinksAlignmentAndEmphasis() throws {
         let payload = """
             {"message": {
               "columns": [
@@ -1101,19 +1104,19 @@ final class ReportLinkTests: XCTestCase {
                 {"c0": "Rent", "c1": "$ 2.00", "c2": 2, "indent": 1}]}}
             """
         let result = try ReportResult.decode(from: Data(payload.utf8))
-        XCTAssertEqual(result.columns[1].align, .right)
-        XCTAssertTrue(result.columns[1].alignsTrailing)   // Data, but aligned right by the report
-        XCTAssertTrue(result.columns[2].alignsTrailing)   // numeric fieldtype
-        XCTAssertFalse(result.columns[0].alignsTrailing)
-        XCTAssertTrue(result.rows[0].isBold)
-        XCTAssertFalse(result.rows[1].isBold)
-        XCTAssertEqual(
-            result.rows[0].link(for: result.columns[0]), .document(doctype: "Cost Pool", name: "Overhead"))
-        XCTAssertEqual(result.rows[0].link(for: result.columns[1]), .filters(["schedule": .string("C · Overhead")]))
-        XCTAssertNil(result.rows[1].link(for: result.columns[0]))
+        #expect(result.columns[1].align == .right)
+        #expect(result.columns[1].alignsTrailing)   // Data, but aligned right by the report
+        #expect(result.columns[2].alignsTrailing)   // numeric fieldtype
+        #expect(!result.columns[0].alignsTrailing)
+        #expect(result.rows[0].isBold)
+        #expect(!result.rows[1].isBold)
+        #expect(
+            result.rows[0].link(for: result.columns[0]) == .document(doctype: "Cost Pool", name: "Overhead"))
+        #expect(result.rows[0].link(for: result.columns[1]) == .filters(["schedule": .string("C · Overhead")]))
+        #expect(result.rows[1].link(for: result.columns[0]) == nil)
     }
 
-    func testMessageArrivesAsPlainText() throws {
+    @Test func messageArrivesAsPlainText() throws {
         let payload = """
             {"message": {
               "columns": [{"fieldname": "c0", "label": "Account", "fieldtype": "Data"}],
@@ -1121,15 +1124,15 @@ final class ReportLinkTests: XCTestCase {
               "message": "<h4>Schedule C — Overhead</h4><br>Wind Power LLC · Fiscal Year Ending 12-31-2026<br><div class='text-warning'><b>Review</b><ul><li>Contract projects without a Contract Number: NPSL</li><li>Second &amp; last: Schedule I&apos;s</li></ul></div>"}}
             """
         let result = try ReportResult.decode(from: Data(payload.utf8))
-        XCTAssertEqual(
-            result.message,
+        #expect(
+            result.message ==
             "Schedule C — Overhead\nWind Power LLC · Fiscal Year Ending 12-31-2026\nReview\n• Contract projects without a Contract Number: NPSL\n• Second & last: Schedule I's")
-        XCTAssertNil(try ReportResult.decode(from: Data(#"{"message": {"columns": ["A"], "result": []}}"#.utf8)).message)
+        #expect(try ReportResult.decode(from: Data(#"{"message": {"columns": ["A"], "result": []}}"#.utf8)).message == nil)
     }
 }
 
-final class ReportFilterDefaultsTests: XCTestCase {
-    func testFiscalYearDefaultFollowsTheApp() throws {
+struct ReportFilterDefaultsTests {
+    @Test func fiscalYearDefaultFollowsTheApp() throws {
         let script = #"""
             frappe.query_reports["Incurred Cost Proposal Schedules"] = {
                 filters: [
@@ -1142,39 +1145,39 @@ final class ReportFilterDefaultsTests: XCTestCase {
                 ]
             };
             """#
-        let definitions = try XCTUnwrap(
+        let definitions = try #require(
             ReportFilterParser.definitions(
                 reportName: "Incurred Cost Proposal Schedules", script: script,
                 defaultCompany: "Wind Power LLC", defaultFiscalYear: "2026"))
-        XCTAssertEqual(definitions.map(\.defaultValue), ["Wind Power LLC", "2026", "2026"])
+        #expect(definitions.map(\.defaultValue) == ["Wind Power LLC", "2026", "2026"])
         // Without one, the default stays unset rather than a bogus string.
-        let bare = try XCTUnwrap(
+        let bare = try #require(
             ReportFilterParser.definitions(
                 reportName: "Incurred Cost Proposal Schedules", script: script, defaultCompany: nil))
-        XCTAssertNil(bare[1].defaultValue)
+        #expect(bare[1].defaultValue == nil)
     }
 }
 
-final class ChildRowTests: XCTestCase {
+struct ChildRowTests {
     private func invoiceMetas() throws -> (parent: DocTypeMeta, children: [String: DocTypeMeta]) {
         let bundle = try MetaDecoder.bundle(from: Data(DemoFixtures.salesInvoiceMeta.utf8))
-        return (try XCTUnwrap(bundle.metas.first), bundle.childMetas)
+        return (try #require(bundle.metas.first), bundle.childMetas)
     }
 
-    func testJavaScriptTruthiness() {
-        XCTAssertFalse(FrappeValue.null.isTruthy)
-        XCTAssertFalse(FrappeValue.string("").isTruthy)
-        XCTAssertFalse(FrappeValue.int(0).isTruthy)
-        XCTAssertFalse(FrappeValue.double(0).isTruthy)
-        XCTAssertFalse(FrappeValue.bool(false).isTruthy)
+    @Test func javaScriptTruthiness() {
+        #expect(!FrappeValue.null.isTruthy)
+        #expect(!FrappeValue.string("").isTruthy)
+        #expect(!FrappeValue.int(0).isTruthy)
+        #expect(!FrappeValue.double(0).isTruthy)
+        #expect(!FrappeValue.bool(false).isTruthy)
         // A non-empty string is truthy whatever it says.
-        XCTAssertTrue(FrappeValue.string("0").isTruthy)
-        XCTAssertTrue(FrappeValue.double(0.5).isTruthy)
+        #expect(FrappeValue.string("0").isTruthy)
+        #expect(FrappeValue.double(0.5).isTruthy)
     }
 
     /// Desk's remove_empty_rows: a line whose list-view cells are all blank
     /// goes; one holding anything stays, wherever it sits in the table.
-    func testEmptyRowsAreDroppedOnSave() throws {
+    @Test func emptyRowsAreDroppedOnSave() throws {
         let (parent, children) = try invoiceMetas()
         let draft: [String: FrappeValue] = [
             "customer": .string("Northwind Research"),
@@ -1186,16 +1189,16 @@ final class ChildRowTests: XCTestCase {
             ]),
         ]
         let cleaned = parent.removingEmptyRows(from: draft, childMetas: children)
-        let items = try XCTUnwrap(cleaned["items"]?.arrayValue)
-        XCTAssertEqual(items.count, 2)
-        XCTAssertEqual(items[0].objectValue?["item_code"]?.stringValue, "WT-1000")
-        XCTAssertEqual(items[1].objectValue?["qty"]?.doubleValue, 1)
-        XCTAssertEqual(cleaned["customer"]?.stringValue, "Northwind Research")
+        let items = try #require(cleaned["items"]?.arrayValue)
+        #expect(items.count == 2)
+        #expect(items[0].objectValue?["item_code"]?.stringValue == "WT-1000")
+        #expect(items[1].objectValue?["qty"]?.doubleValue == 1)
+        #expect(cleaned["customer"]?.stringValue == "Northwind Research")
     }
 
     /// With no list-view fields the rule has nothing to judge by, so every
     /// row survives; a table whose child meta is missing is left alone too.
-    func testRowsSurviveWithoutListViewFields() throws {
+    @Test func rowsSurviveWithoutListViewFields() throws {
         let parent = DocTypeMeta(raw: [
             "name": .string("Parent"),
             "fields": .array([
@@ -1220,34 +1223,34 @@ final class ChildRowTests: XCTestCase {
             "extras": .array([.object([:])]),
         ]
         let cleaned = parent.removingEmptyRows(from: draft, childMetas: ["Line": line])
-        XCTAssertEqual(cleaned["lines"]?.arrayValue?.count, 2)
-        XCTAssertEqual(cleaned["extras"]?.arrayValue?.count, 1)
+        #expect(cleaned["lines"]?.arrayValue?.count == 2)
+        #expect(cleaned["extras"]?.arrayValue?.count == 1)
     }
 
-    func testRowAmountFollowsQuantityAndRate() throws {
-        let item = try XCTUnwrap(try invoiceMetas().children["Sales Invoice Item"])
-        XCTAssertTrue(item.hasRowAmountConvention)
+    @Test func rowAmountFollowsQuantityAndRate() throws {
+        let item = try #require(try invoiceMetas().children["Sales Invoice Item"])
+        #expect(item.hasRowAmountConvention)
         let row = item.settingRowAmount(in: ["qty": .double(3), "rate": .double(95)])
-        XCTAssertEqual(row["amount"]?.doubleValue, 285)
+        #expect(row["amount"]?.doubleValue == 285)
         // Until both factors exist the amount is the server's to fill.
         let partial = item.settingRowAmount(in: ["qty": .double(3)])
-        XCTAssertNil(partial["amount"])
+        #expect(partial["amount"] == nil)
     }
 
-    func testDemoItemsTypeAheadByCodeOrName() async throws {
+    @Test func demoItemsTypeAheadByCodeOrName() async throws {
         let demo = DemoDataSource()
         let all = try await demo.searchLink(doctype: "Item", query: "")
-        XCTAssertEqual(all.count, 5)
+        #expect(all.count == 5)
         let turbines = try await demo.searchLink(doctype: "Item", query: "turbine")
-        XCTAssertEqual(turbines.map(\.value), ["WT-1000", "WT-2400"])
-        XCTAssertEqual(turbines.first?.description, "Wind Turbine 1kW")
+        #expect(turbines.map(\.value) == ["WT-1000", "WT-2400"])
+        #expect(turbines.first?.description == "Wind Turbine 1kW")
     }
 }
 
-final class ItemDetailsTests: XCTestCase {
+struct ItemDetailsTests {
     private func lineMeta() throws -> DocTypeMeta {
         let bundle = try MetaDecoder.bundle(from: Data(DemoFixtures.salesInvoiceMeta.utf8))
-        return try XCTUnwrap(bundle.childMetas["Sales Invoice Item"])
+        return try #require(bundle.childMetas["Sales Invoice Item"])
     }
 
     /// A line DocType with ERPNext's own pricing columns, which the demo
@@ -1273,13 +1276,13 @@ final class ItemDetailsTests: XCTestCase {
         ])
     }
 
-    func testOnlyTransactionLinesAskTheServer() throws {
+    @Test func onlyTransactionLinesAskTheServer() throws {
         let line = try lineMeta()
-        XCTAssertTrue(ItemDetails.applies(parentDoctype: "Sales Invoice", childMeta: line))
-        XCTAssertTrue(ItemDetails.applies(parentDoctype: "Purchase Order", childMeta: line))
+        #expect(ItemDetails.applies(parentDoctype: "Sales Invoice", childMeta: line))
+        #expect(ItemDetails.applies(parentDoctype: "Purchase Order", childMeta: line))
         // Stock entries and BOMs have an item column and their own rules.
-        XCTAssertFalse(ItemDetails.applies(parentDoctype: "Stock Entry", childMeta: line))
-        XCTAssertFalse(ItemDetails.applies(parentDoctype: nil, childMeta: line))
+        #expect(!ItemDetails.applies(parentDoctype: "Stock Entry", childMeta: line))
+        #expect(!ItemDetails.applies(parentDoctype: nil, childMeta: line))
         // An item_code that isn't a link to Item is something else.
         let other = DocTypeMeta(raw: [
             "name": .string("Line"),
@@ -1287,10 +1290,10 @@ final class ItemDetailsTests: XCTestCase {
                 .object(["fieldname": .string("item_code"), "fieldtype": .string("Data")])
             ]),
         ])
-        XCTAssertFalse(ItemDetails.applies(parentDoctype: "Sales Invoice", childMeta: other))
+        #expect(!ItemDetails.applies(parentDoctype: "Sales Invoice", childMeta: other))
     }
 
-    func testPricingContextCarriesWhatDeskSends() throws {
+    @Test func pricingContextCarriesWhatDeskSends() throws {
         let parent: [String: FrappeValue] = [
             "name": .string("ACC-SINV-2025-00042"), "company": .string("Wind Power LLC"),
             "customer": .string("Northwind Research"), "currency": .string("USD"),
@@ -1304,25 +1307,25 @@ final class ItemDetailsTests: XCTestCase {
             "rate": .double(2400), "uom": .string("Box"), "conversion_factor": .double(12),
             "warehouse": .string("Stores - WPL"),
         ]
-        let context = try XCTUnwrap(
+        let context = try #require(
             ItemDetails.arguments(
                 parentDoctype: "Sales Invoice", parent: parent, row: row,
                 childDoctype: "Sales Invoice Item"))
 
-        XCTAssertEqual(context["item_code"], .string("WT-2400"))
-        XCTAssertEqual(context["doctype"], .string("Sales Invoice"))
-        XCTAssertEqual(context["name"], .string("ACC-SINV-2025-00042"))
-        XCTAssertEqual(context["child_doctype"], .string("Sales Invoice Item"))
-        XCTAssertEqual(context["child_docname"], .string("row2"))
-        XCTAssertEqual(context["customer"], .string("Northwind Research"))
-        XCTAssertEqual(context["price_list"], .string("Standard Selling"))
-        XCTAssertEqual(context["warehouse"], .string("Stores - WPL"))
-        XCTAssertEqual(context["project"], .string("Rooftop"))
-        XCTAssertEqual(context["update_stock"], .int(1))
+        #expect(context["item_code"] == .string("WT-2400"))
+        #expect(context["doctype"] == .string("Sales Invoice"))
+        #expect(context["name"] == .string("ACC-SINV-2025-00042"))
+        #expect(context["child_doctype"] == .string("Sales Invoice Item"))
+        #expect(context["child_docname"] == .string("row2"))
+        #expect(context["customer"] == .string("Northwind Research"))
+        #expect(context["price_list"] == .string("Standard Selling"))
+        #expect(context["warehouse"] == .string("Stores - WPL"))
+        #expect(context["project"] == .string("Rooftop"))
+        #expect(context["update_stock"] == .int(1))
         // No quantity yet asks for one, as Desk does.
-        XCTAssertEqual(context["qty"], .int(1))
+        #expect(context["qty"] == .int(1))
         // The document isn't sent, so its date travels in the context.
-        XCTAssertEqual(context["transaction_date"], .string("2025-07-18"))
+        #expect(context["transaction_date"] == .string("2025-07-18"))
 
         // A sent rate can be recorded as the item's price; the old item's
         // UOM must not outlive it; empty values and an unused POS profile
@@ -1331,64 +1334,63 @@ final class ItemDetailsTests: XCTestCase {
             "rate", "net_rate", "uom", "conversion_factor", "is_pos", "pos_profile",
             "ignore_pricing_rule",
         ] {
-            XCTAssertNil(context[absent], absent)
+            #expect(context[absent] == nil, "\(absent)")
         }
 
         // A line with no item has nothing to ask about.
-        XCTAssertNil(
-            ItemDetails.arguments(
+        #expect(ItemDetails.arguments(
                 parentDoctype: "Sales Invoice", parent: parent, row: ["qty": .double(2)],
-                childDoctype: "Sales Invoice Item"))
+                childDoctype: "Sales Invoice Item") == nil)
     }
 
-    func testAnswerFillsTheLine() async throws {
+    @Test func answerFillsTheLine() async throws {
         let line = try lineMeta()
         let asked: [String: FrappeValue] = [
             "doctype": .string("Sales Invoice Item"), "item_code": .string("wt-1000"),
         ]
-        let context = try XCTUnwrap(
+        let context = try #require(
             ItemDetails.arguments(
                 parentDoctype: "Sales Invoice", parent: [:], row: asked,
                 childDoctype: "Sales Invoice Item"))
         let answer = try await DemoDataSource().itemDetails(context: context)
-        let details = try XCTUnwrap(answer)
+        let details = try #require(answer)
         let filled = ItemDetails.applying(details, to: asked, asked: asked, meta: line)
 
         // The item's own spelling of its code, its name and UOM…
-        XCTAssertEqual(filled["item_code"], .string("WT-1000"))
-        XCTAssertEqual(filled["item_name"], .string("Wind Turbine 1kW"))
-        XCTAssertEqual(filled["uom"], .string("Nos"))
+        #expect(filled["item_code"] == .string("WT-1000"))
+        #expect(filled["item_name"] == .string("Wind Turbine 1kW"))
+        #expect(filled["uom"] == .string("Nos"))
         // …a quantity of one, the rate from the list price, and the amount.
-        XCTAssertEqual(filled["qty"]?.doubleValue, 1)
-        XCTAssertEqual(filled["rate"]?.doubleValue, 1850)
-        XCTAssertEqual(filled["amount"]?.doubleValue, 1850)
+        #expect(filled["qty"]?.doubleValue == 1)
+        #expect(filled["rate"]?.doubleValue == 1850)
+        #expect(filled["amount"]?.doubleValue == 1850)
         // The answer's working values are no column of this line.
-        XCTAssertNil(filled["price_list_rate"])
-        XCTAssertNil(filled["has_serial_no"])
-        XCTAssertEqual(filled["doctype"], .string("Sales Invoice Item"))
+        #expect(filled["price_list_rate"] == nil)
+        #expect(filled["has_serial_no"] == nil)
+        #expect(filled["doctype"] == .string("Sales Invoice Item"))
     }
 
-    func testEditsMadeWhileWaitingSurvive() async throws {
+    @Test func editsMadeWhileWaitingSurvive() async throws {
         let line = try lineMeta()
         let asked: [String: FrappeValue] = ["item_code": .string("MNT-KIT")]
         let answer = try await DemoDataSource().itemDetails(context: asked)
-        let details = try XCTUnwrap(answer)
+        let details = try #require(answer)
 
         // A quantity typed before the answer arrived stays, and the amount
         // is worked out from it.
         var typedQuantity = asked
         typedQuantity["qty"] = .double(10)
         let kept = ItemDetails.applying(details, to: typedQuantity, asked: asked, meta: line)
-        XCTAssertEqual(kept["qty"]?.doubleValue, 10)
-        XCTAssertEqual(kept["rate"]?.doubleValue, 95)
-        XCTAssertEqual(kept["amount"]?.doubleValue, 950)
+        #expect(kept["qty"]?.doubleValue == 10)
+        #expect(kept["rate"]?.doubleValue == 95)
+        #expect(kept["amount"]?.doubleValue == 950)
 
         // So does a rate.
         var typedRate = asked
         typedRate["rate"] = .double(80)
         let own = ItemDetails.applying(details, to: typedRate, asked: asked, meta: line)
-        XCTAssertEqual(own["rate"]?.doubleValue, 80)
-        XCTAssertEqual(own["amount"]?.doubleValue, 80)
+        #expect(own["rate"]?.doubleValue == 80)
+        #expect(own["amount"]?.doubleValue == 80)
 
         // Changing the item on a line that already had a rate takes the new
         // item's price, as in Desk.
@@ -1399,12 +1401,12 @@ final class ItemDetailsTests: XCTestCase {
         let repriced = ItemDetails.applying(
             details.merging(["qty": .double(4)]) { $1 }, to: swapped, asked: swapped,
             meta: line)
-        XCTAssertEqual(repriced["item_name"], .string("Mounting Kit"))
-        XCTAssertEqual(repriced["rate"]?.doubleValue, 95)
-        XCTAssertEqual(repriced["amount"]?.doubleValue, 380)
+        #expect(repriced["item_name"] == .string("Mounting Kit"))
+        #expect(repriced["rate"]?.doubleValue == 95)
+        #expect(repriced["amount"]?.doubleValue == 380)
     }
 
-    func testRateComesFromTheLinesOwnPricingColumns() {
+    @Test func rateComesFromTheLinesOwnPricingColumns() throws {
         let line = pricedLineMeta()
         let asked: [String: FrappeValue] = [
             "item_code": .string("WT-1000"), "item_tax_template": .string("Old Template"),
@@ -1415,60 +1417,63 @@ final class ItemDetailsTests: XCTestCase {
             "rate": .double(0), "amount": .double(0), "item_tax_template": .null,
         ]
         let filled = ItemDetails.applying(details, to: asked, asked: asked, meta: line)
-        XCTAssertEqual(filled["price_list_rate"]?.doubleValue, 99.99)
-        XCTAssertEqual(filled["discount_percentage"]?.doubleValue, 12.5)
+        #expect(filled["price_list_rate"]?.doubleValue == 99.99)
+        #expect(filled["discount_percentage"]?.doubleValue == 12.5)
         // 99.99 less 12.5%, to the rate field's two places.
-        XCTAssertEqual(filled["rate"]?.doubleValue, 87.49)
-        XCTAssertEqual(try XCTUnwrap(filled["amount"]?.doubleValue), 174.98, accuracy: 1e-9)
+        #expect(filled["rate"]?.doubleValue == 87.49)
+        let amount = try #require(filled["amount"]?.doubleValue)
+        #expect(abs(amount - 174.98) <= 1e-9)
         // What the new item doesn't have, the old item's value doesn't keep.
-        XCTAssertEqual(filled["item_tax_template"], .null)
+        #expect(filled["item_tax_template"] == .null)
     }
 
-    func testLineRateFollowsDesk() {
+    @Test func lineRateFollowsDesk() {
         // List price alone.
-        XCTAssertEqual(ItemDetails.lineRate(of: ["price_list_rate": .double(100)]), 100)
+        #expect(ItemDetails.lineRate(of: ["price_list_rate": .double(100)]) == 100)
         // Less a percentage discount — free of binary noise.
-        XCTAssertEqual(
+        #expect(
             ItemDetails.lineRate(of: [
                 "price_list_rate": .double(100), "discount_percentage": .double(15),
-            ]), 85)
+            ]) == 85)
         // A percentage margin, then an amount margin with a discount amount.
-        XCTAssertEqual(
+        #expect(
             ItemDetails.lineRate(of: [
                 "price_list_rate": .double(100), "margin_type": .string("Percentage"),
                 "margin_rate_or_amount": .double(10),
-            ]), 110)
-        XCTAssertEqual(
+            ]) == 110)
+        #expect(
             ItemDetails.lineRate(of: [
                 "price_list_rate": .double(100), "margin_type": .string("Amount"),
                 "margin_rate_or_amount": .double(5), "discount_amount": .double(20),
                 "discount_percentage": .double(50),
-            ]), 85)
+            ]) == 85)
         // No price found is a rate of zero, as in Desk.
-        XCTAssertEqual(ItemDetails.lineRate(of: ["price_list_rate": .double(0)]), 0)
+        #expect(ItemDetails.lineRate(of: ["price_list_rate": .double(0)]) == 0)
         // With no list price at all, a rate the server sent stands.
-        XCTAssertEqual(ItemDetails.lineRate(of: ["rate": .double(42)]), 42)
-        XCTAssertNil(ItemDetails.lineRate(of: [:]))
+        #expect(ItemDetails.lineRate(of: ["rate": .double(42)]) == 42)
+        #expect(ItemDetails.lineRate(of: [:]) == nil)
     }
 
-    func testUnknownDemoItemIsAnError() async {
+    @Test func unknownDemoItemIsAnError() async {
         do {
             _ = try await DemoDataSource().itemDetails(context: ["item_code": .string("NOPE")])
-            XCTFail("an item that doesn't exist has no details")
+            Issue.record("an item that doesn't exist has no details")
         } catch {
-            XCTAssertEqual(error.localizedDescription, "Item NOPE not found")
+            #expect(error.localizedDescription == "Item NOPE not found")
         }
     }
 
-    func testLiveRequestIsAGetNamingTheContextBothWays() async throws {
+    @Test func liveRequestIsAGetNamingTheContextBothWays() async throws {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubServer.self]
-        StubServer.reply = Data(
-            #"{"message": {"item_name": "Wind Turbine 1kW", "price_list_rate": 1850.0}}"#.utf8)
+        StubServer.state.withLock {
+            $0 = StubServer.State(reply: Data(
+                #"{"message": {"item_name": "Wind Turbine 1kW", "price_list_rate": 1850.0}}"#.utf8))
+        }
         let source = LiveDataSource(
             client: ReadOnlyClient(
                 configuration: ServerConfiguration(
-                    baseURL: try XCTUnwrap(URL(string: "https://erp.example.com")),
+                    baseURL: try #require(URL(string: "https://erp.example.com")),
                     apiKey: "key", apiSecret: "secret"),
                 session: URLSession(configuration: configuration)))
 
@@ -1476,42 +1481,51 @@ final class ItemDetailsTests: XCTestCase {
             "item_code": .string("WT-1000"), "doctype": .string("Sales Invoice"),
         ]
         let answer = try await source.itemDetails(context: context)
-        let details = try XCTUnwrap(answer)
-        XCTAssertEqual(details["item_name"], .string("Wind Turbine 1kW"))
-        XCTAssertEqual(details["price_list_rate"]?.doubleValue, 1850)
+        let details = try #require(answer)
+        #expect(details["item_name"] == .string("Wind Turbine 1kW"))
+        #expect(details["price_list_rate"]?.doubleValue == 1850)
 
-        let request = try XCTUnwrap(StubServer.lastRequest)
-        XCTAssertEqual(request.httpMethod, "GET")
-        let url = try XCTUnwrap(request.url)
-        XCTAssertEqual(url.path, "/api/method/erpnext.stock.get_item_details.get_item_details")
-        let query = try XCTUnwrap(
+        let request = try #require(StubServer.state.withLock { $0.lastRequest })
+        #expect(request.httpMethod == "GET")
+        let url = try #require(request.url)
+        #expect(url.path == "/api/method/erpnext.stock.get_item_details.get_item_details")
+        let query = try #require(
             URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         // `args` is the parameter's name through v15, `ctx` after it.
         for name in ["args", "ctx"] {
-            let json = try XCTUnwrap(query.first { $0.name == name }?.value, name)
-            XCTAssertEqual(try FrappeValue.decode(from: Data(json.utf8)), .object(context))
+            let json = try #require(query.first { $0.name == name }?.value, "\(name)")
+            #expect(try FrappeValue.decode(from: Data(json.utf8)) == .object(context))
         }
         // The whole document never rides along.
-        XCTAssertNil(query.first { $0.name == "doc" })
+        #expect(query.first { $0.name == "doc" } == nil)
     }
 }
 
 /// Answers every request of a URLSession it is installed in with `reply`.
+/// Only one test installs it; the state sits behind a lock all the same,
+/// because URLSession calls `startLoading` on its own queue.
 private final class StubServer: URLProtocol {
-    static var reply = Data()
-    static var lastRequest: URLRequest?
+    struct State {
+        var reply = Data()
+        var lastRequest: URLRequest?
+    }
+
+    static let state = Mutex(State())
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        Self.lastRequest = request
+        let reply = Self.state.withLock { state in
+            state.lastRequest = request
+            return state.reply
+        }
         if let url = request.url,
             let response = HTTPURLResponse(
                 url: url, statusCode: 200, httpVersion: nil, headerFields: nil) {
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         }
-        client?.urlProtocol(self, didLoad: Self.reply)
+        client?.urlProtocol(self, didLoad: reply)
         client?.urlProtocolDidFinishLoading(self)
     }
 

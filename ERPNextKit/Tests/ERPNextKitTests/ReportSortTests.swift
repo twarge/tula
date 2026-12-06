@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 
 @testable import ERPNextKit
 
-final class ReportSortTests: XCTestCase {
+struct ReportSortTests {
     private func ledger() throws -> ReportResult {
         let payload = #"""
             {"message": {
@@ -30,48 +31,48 @@ final class ReportSortTests: XCTestCase {
         result.rows.map { $0.values["account"]?.stringValue ?? "—" }
     }
 
-    func testNumericSortKeepsPseudoRowsAndPutsEmptyLast() throws {
+    @Test func numericSortKeepsPseudoRowsAndPutsEmptyLast() throws {
         let ascending = try ledger().sorted(by: ReportSort(fieldname: "debit"))
-        XCTAssertEqual(
-            accounts(ascending),
+        #expect(
+            accounts(ascending) ==
             [
                 "'Opening'", "5144 - Freight", "5141 - Materials", "1201 - Bank",
                 "2110 - Payable", "'Total'", "—", "'Closing (Opening + Total)'",
             ])
         let descending = try ledger().sorted(by: ReportSort(fieldname: "debit", ascending: false))
-        XCTAssertEqual(
-            Array(accounts(descending)[1...4]),
+        #expect(
+            Array(accounts(descending)[1...4]) ==
             ["1201 - Bank", "5141 - Materials", "5144 - Freight", "2110 - Payable"])
     }
 
-    func testDateAndTextSorts() throws {
+    @Test func dateAndTextSorts() throws {
         let byDate = try ledger().sorted(by: ReportSort(fieldname: "posting_date"))
-        XCTAssertEqual(
-            byDate.rows[1...4].compactMap { $0.values["posting_date"]?.stringValue },
+        #expect(
+            byDate.rows[1...4].compactMap { $0.values["posting_date"]?.stringValue } ==
             ["2026-09-06", "2026-09-07", "2026-09-08", "2026-09-09"])
         let byAccount = try ledger().sorted(by: ReportSort(fieldname: "account", ascending: false))
-        XCTAssertEqual(
-            Array(accounts(byAccount)[1...4]),
+        #expect(
+            Array(accounts(byAccount)[1...4]) ==
             ["5144 - Freight", "5141 - Materials", "2110 - Payable", "1201 - Bank"])
     }
 
-    func testNoSortOrUnknownColumnKeepsReportOrder() throws {
+    @Test func noSortOrUnknownColumnKeepsReportOrder() throws {
         let original = try ledger()
-        XCTAssertEqual(original.sorted(by: nil), original)
-        XCTAssertEqual(original.sorted(by: ReportSort(fieldname: "nope")), original)
+        #expect(original.sorted(by: nil) == original)
+        #expect(original.sorted(by: ReportSort(fieldname: "nope")) == original)
     }
 
     /// The P&L's account tree: children sort among their siblings and stay
     /// under their parent; the parent keeps its subtree with it.
-    func testTreeSortKeepsHierarchy() throws {
+    @Test func treeSortKeepsHierarchy() throws {
         let original = try ReportResult.decode(from: Data(DemoFixtures.profitAndLoss.utf8))
         let sorted = original.sorted(by: ReportSort(fieldname: "total", ascending: false))
-        XCTAssertEqual(sorted.rows.count, original.rows.count)
-        XCTAssertEqual(Set(sorted.rows.map(\.id)), Set(original.rows.map(\.id)))
+        #expect(sorted.rows.count == original.rows.count)
+        #expect(Set(sorted.rows.map(\.id)) == Set(original.rows.map(\.id)))
 
         // Rows that hold their place are where they were.
         for (index, row) in original.rows.enumerated() where row.holdsPlaceInSort {
-            XCTAssertEqual(sorted.rows[index].id, row.id)
+            #expect(sorted.rows[index].id == row.id)
         }
         // Every row's parent (nearest shallower row above it) is unchanged.
         func parents(_ result: ReportResult) -> [Int: Int] {
@@ -85,7 +86,7 @@ final class ReportSortTests: XCTestCase {
             }
             return map
         }
-        XCTAssertEqual(parents(sorted), parents(original))
+        #expect(parents(sorted) == parents(original))
         // Siblings under each parent are in descending total order.
         for (index, row) in sorted.rows.enumerated() where !row.holdsPlaceInSort {
             guard
@@ -95,18 +96,18 @@ final class ReportSortTests: XCTestCase {
                 let a = row.values["total"]?.doubleValue,
                 let b = next.values["total"]?.doubleValue
             else { continue }
-            XCTAssertGreaterThanOrEqual(a, b)
+            #expect(a >= b)
         }
     }
 
-    func testHeaderClickCycle() {
+    @Test func headerClickCycle() {
         let first = ReportSort.next(after: nil, column: "debit")
-        XCTAssertEqual(first, ReportSort(fieldname: "debit", ascending: true))
+        #expect(first == ReportSort(fieldname: "debit", ascending: true))
         let second = ReportSort.next(after: first, column: "debit")
-        XCTAssertEqual(second, ReportSort(fieldname: "debit", ascending: false))
-        XCTAssertNil(ReportSort.next(after: second, column: "debit"))
-        XCTAssertEqual(
-            ReportSort.next(after: second, column: "account"),
+        #expect(second == ReportSort(fieldname: "debit", ascending: false))
+        #expect(ReportSort.next(after: second, column: "debit") == nil)
+        #expect(
+            ReportSort.next(after: second, column: "account") ==
             ReportSort(fieldname: "account", ascending: true))
     }
 }

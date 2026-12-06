@@ -1,13 +1,14 @@
-import XCTest
+import Foundation
+import Testing
 
 @testable import ERPNextKit
 
-final class HTMLRichTextTests: XCTestCase {
+struct HTMLRichTextTests {
     typealias Run = HTMLRichText.Run
 
     /// The DCAA Incurred Cost Proposal Schedules message, as the server
     /// builds it (title, `<br>` lines, a link, muted note, warning list).
-    func testReportMessageStructure() throws {
+    @Test func reportMessageStructure() throws {
         let html = """
             <h4>Schedule K — Summary of Hours</h4><br>Wind Power LLC<br>Fiscal Year Ending 2026-12-31<br>\
             Manual inputs from draft <a href="https://erp.example.com/app/incurred-cost-proposal/ICP-2026">ICP-2026</a>.<br>\
@@ -15,9 +16,9 @@ final class HTMLRichTextTests: XCTestCase {
             <div class='text-warning'><b>Review</b><ul><li>Contract projects without a Contract Number: NPSL</li>\
             <li>Second &amp; last: Schedule I&apos;s</li></ul></div>
             """
-        let text = try XCTUnwrap(HTMLRichText(html: html))
-        XCTAssertEqual(
-            text.blocks,
+        let text = try #require(HTMLRichText(html: html))
+        #expect(
+            text.blocks ==
             [
                 .heading(level: 4, runs: [Run("Schedule K — Summary of Hours")]),
                 .paragraph([Run("Wind Power LLC")]),
@@ -39,21 +40,21 @@ final class HTMLRichTextTests: XCTestCase {
             ])
     }
 
-    func testWhitespaceCollapsesAndEntitiesDecode() throws {
+    @Test func whitespaceCollapsesAndEntitiesDecode() throws {
         let html = "<p>\n   Rate&nbsp;72.33%  &#8212; vs\t<em>plan</em> &#x2192; ok &bogus; </p>"
-        let text = try XCTUnwrap(HTMLRichText(html: html))
-        XCTAssertEqual(
-            text.blocks,
+        let text = try #require(HTMLRichText(html: html))
+        #expect(
+            text.blocks ==
             [.paragraph([Run("Rate\u{00A0}72.33% — vs "), Run("plan", italic: true), Run(" → ok &bogus;")])])
     }
 
-    func testOrderedNestedListsAndLineBreaksInsideItems() throws {
+    @Test func orderedNestedListsAndLineBreaksInsideItems() throws {
         let html = """
             <ol><li>First<br>continued</li><li>Second<ul><li>Inner</li></ul></li></ol><p>After</p>
             """
-        let text = try XCTUnwrap(HTMLRichText(html: html))
-        XCTAssertEqual(
-            text.blocks,
+        let text = try #require(HTMLRichText(html: html))
+        #expect(
+            text.blocks ==
             [
                 .listItem(marker: "1.", depth: 1, runs: [Run("First")]),
                 .listItem(marker: nil, depth: 1, runs: [Run("continued")]),
@@ -63,14 +64,14 @@ final class HTMLRichTextTests: XCTestCase {
             ])
     }
 
-    func testInnermostToneWinsAndStyleNests() throws {
+    @Test func innermostToneWinsAndStyleNests() throws {
         let html = """
             <div class="small text-danger">Over <b>budget <span class='text-success'>but</span></b>\
             <code>x</code></div>
             """
-        let text = try XCTUnwrap(HTMLRichText(html: html))
-        XCTAssertEqual(
-            text.blocks,
+        let text = try #require(HTMLRichText(html: html))
+        #expect(
+            text.blocks ==
             [
                 .paragraph([
                     Run("Over ", tone: .danger),
@@ -81,14 +82,14 @@ final class HTMLRichTextTests: XCTestCase {
             ])
     }
 
-    func testSkipsScriptsCommentsAndUnknownMarkup() throws {
+    @Test func skipsScriptsCommentsAndUnknownMarkup() throws {
         let html = """
             <!-- note --><script>alert("<b>x</b>")</script><style>p{}</style>\
             <custom-tag data-x="1">Kept</custom-tag><img src="x.png"><hr><table><tr><th>A</th><td>1</td></tr></table>
             """
-        let text = try XCTUnwrap(HTMLRichText(html: html))
-        XCTAssertEqual(
-            text.blocks,
+        let text = try #require(HTMLRichText(html: html))
+        #expect(
+            text.blocks ==
             [
                 .paragraph([Run("Kept")]),
                 .rule,
@@ -96,36 +97,36 @@ final class HTMLRichTextTests: XCTestCase {
             ])
     }
 
-    func testEmptyMarkupIsNil() {
-        XCTAssertNil(HTMLRichText(html: "<br><div>  </div><ul><li> </li></ul>"))
-        XCTAssertNil(HTMLRichText(html: ""))
+    @Test func emptyMarkupIsNil() {
+        #expect(HTMLRichText(html: "<br><div>  </div><ul><li> </li></ul>") == nil)
+        #expect(HTMLRichText(html: "") == nil)
     }
 
-    func testReportResultKeepsTheMessageHTML() throws {
+    @Test func reportResultKeepsTheMessageHTML() throws {
         let payload = """
             {"message": {"columns": ["A"], "result": [], "message": "<b>Hi</b>"}}
             """
         let result = try ReportResult.decode(from: Data(payload.utf8))
-        XCTAssertEqual(result.messageHTML, "<b>Hi</b>")
-        XCTAssertEqual(result.message, "Hi")
+        #expect(result.messageHTML == "<b>Hi</b>")
+        #expect(result.message == "Hi")
     }
 
-    func testDeskURLTargets() {
+    @Test func deskURLTargets() {
         let base = URL(string: "https://erp.example.com")!
-        XCTAssertEqual(
+        #expect(
             DeskURL.target(
                 of: URL(string: "https://erp.example.com/app/incurred-cost-proposal/ICP-2026")!,
-                base: base),
+                base: base) ==
             .document(slug: "incurred-cost-proposal", name: "ICP-2026"))
-        XCTAssertEqual(
-            DeskURL.target(of: URL(string: "/app/sales-invoice/ACC-SINV-2026-00001")!, base: nil),
+        #expect(
+            DeskURL.target(of: URL(string: "/app/sales-invoice/ACC-SINV-2026-00001")!, base: nil) ==
             .document(slug: "sales-invoice", name: "ACC-SINV-2026-00001"))
-        XCTAssertEqual(
-            DeskURL.target(of: URL(string: "/app/query-report/General%20Ledger")!, base: base),
+        #expect(
+            DeskURL.target(of: URL(string: "/app/query-report/General%20Ledger")!, base: base) ==
             .queryReport(name: "General Ledger"))
-        XCTAssertNil(DeskURL.target(of: URL(string: "https://other.example.com/app/x/y")!, base: base))
-        XCTAssertNil(DeskURL.target(of: URL(string: "/app/sales-invoice")!, base: base))
-        XCTAssertNil(DeskURL.target(of: URL(string: "/app/sales-invoice/view/report")!, base: base))
-        XCTAssertNil(DeskURL.target(of: URL(string: "https://erp.example.com/files/a.pdf")!, base: base))
+        #expect(DeskURL.target(of: URL(string: "https://other.example.com/app/x/y")!, base: base) == nil)
+        #expect(DeskURL.target(of: URL(string: "/app/sales-invoice")!, base: base) == nil)
+        #expect(DeskURL.target(of: URL(string: "/app/sales-invoice/view/report")!, base: base) == nil)
+        #expect(DeskURL.target(of: URL(string: "https://erp.example.com/files/a.pdf")!, base: base) == nil)
     }
 }
