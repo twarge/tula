@@ -6,8 +6,11 @@ struct TulaApp: App {
     @State private var model: AppModel
 
     init() {
+        ScreenshotMode.start()
         let model = AppModel()
         _model = State(initialValue: model)
+        // Screenshots run on demo data, with nothing from other devices.
+        guard !ScreenshotMode.isOn else { return }
         // The server URL (and only that) follows the user between devices.
         SettingsSync.shared.start { [weak model] key, value in
             guard key == SettingsSync.serverURLKey else { return }
@@ -19,6 +22,7 @@ struct TulaApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .screenshotWindow()
         }
         .commands {
             CommandMenu("Go") {

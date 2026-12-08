@@ -34,6 +34,47 @@ struct ReportDecodingTests {
         #expect(quarters.reduce(0, +) == profit.values["total"]?.doubleValue)
     }
 
+    @Test func cashFlowFixtureReconciles() throws {
+        let flow = try ReportResult.decode(from: Data(DemoFixtures.cashFlow.utf8))
+        let pnl = try ReportResult.decode(from: Data(DemoFixtures.profitAndLoss.utf8))
+        let periods = ["mar_2025", "jun_2025", "sep_2025", "dec_2025", "total"]
+        func row(_ label: String, in result: ReportResult) throws -> ReportRow {
+            try #require(result.rows.first {
+                ($0.values["section"] ?? $0.values["account"])?.stringValue == label
+            })
+        }
+        func amounts(_ row: ReportRow) -> [Double] {
+            periods.map { row.values[$0]?.doubleValue ?? 0 }
+        }
+
+        // Operations opens with the P&L's own profit row.
+        #expect(
+            amounts(try row("'Profit for the year'", in: flow))
+                == amounts(try row("'Profit for the year'", in: pnl)))
+
+        // Each footer is its section's sum, and Net Change in Cash theirs.
+        let sections = [
+            ("Cash Flow from Operations", "'Net Cash from Operations'"),
+            ("Cash Flow from Investing", "'Net Cash from Investing'"),
+            ("Cash Flow from Financing", "'Net Cash from Financing'"),
+        ]
+        var footers: [[Double]] = []
+        for (header, footer) in sections {
+            let lines = flow.rows.filter { $0.values["parent_section"]?.stringValue == header }
+            #expect(!lines.isEmpty)
+            let sum = lines.map(amounts).reduce(Array(repeating: 0, count: periods.count)) {
+                zip($0, $1).map(+)
+            }
+            let total = amounts(try row(footer, in: flow))
+            #expect(sum == total, "\(footer)")
+            footers.append(total)
+        }
+        let net = footers.reduce(Array(repeating: 0, count: periods.count)) { zip($0, $1).map(+) }
+        #expect(net == amounts(try row("'Net Change in Cash'", in: flow)))
+        #expect(flow.summary.count == 4)
+        #expect(flow.chart?.datasets.count == 3)
+    }
+
     @Test func legacyStringColumnsAndArrayRows() throws {
         let payload = #"""
             {
@@ -576,7 +617,7 @@ struct SortCountAndSnapshotTests {
         #expect(descending.first?.name == "ACC-SINV-2025-00040")
 
         let total = try await demo.count("Sales Invoice", filters: [])
-        #expect(total == 4)
+        #expect(total == 5)
         let paid = try await demo.count(
             "Sales Invoice", filters: [ListFilter("status", "=", .string("Paid"))])
         #expect(paid == 2)
@@ -763,7 +804,7 @@ struct DemoDataSourceTests {
         let invoices = try await demo.list(
             "Sales Invoice", fields: [], filters: [], orderBy: nil, limitStart: 0,
             limitPageLength: 20)
-        #expect(invoices.count == 4)
+        #expect(invoices.count == 5)
 
         let invoice = try await demo.document("Sales Invoice", name: "ACC-SINV-2025-00042")
         let meta = try await demo.metaBundle(for: "Sales Invoice").metas[0]

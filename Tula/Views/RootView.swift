@@ -5,11 +5,23 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @State private var selection: Route? = RootView.initialSelection
 
-    /// Debug/automation hook: `TULA_ROUTE=list:<DocType>` or
-    /// `TULA_ROUTE=doc:<DocType>:<Name>` (via `SIMCTL_CHILD_TULA_ROUTE` on
-    /// the simulator) opens a screen directly.
+    /// Debug/automation hook: `TULA_ROUTE=list:<DocType>`,
+    /// `TULA_ROUTE=doc:<DocType>:<Name>` or `TULA_ROUTE=report:<Name>` (via
+    /// `SIMCTL_CHILD_TULA_ROUTE` on the simulator) opens a screen directly,
+    /// as does `-ScreenshotRoute` in screenshot mode.
     private static var initialSelection: Route? {
-        if let raw = ProcessInfo.processInfo.environment["TULA_ROUTE"] {
+        if let raw = ScreenshotMode.route ?? ProcessInfo.processInfo.environment["TULA_ROUTE"] {
+            if raw.hasPrefix("report:") {
+                // A financial statement by its name or its title, as the
+                // sidebar selects it; any other report by its name.
+                let name = String(raw.dropFirst("report:".count))
+                if let descriptor = StandardReports.financialStatements.first(where: {
+                    $0.name == name || $0.title == name
+                }) {
+                    return .report(descriptor)
+                }
+                return .queryReport(name: name, extra: [:])
+            }
             if raw.hasPrefix("list:") {
                 return .doctypeList(String(raw.dropFirst("list:".count)))
             }
@@ -302,12 +314,15 @@ struct SidebarView: View {
         .background(.bar)
     }
 
-    /// Demo (orange) / live (green) dot beside the data source's name.
+    /// Demo (orange) / live (green) dot beside the data source's name; none
+    /// in screenshots.
     private var connectionStatus: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(model.isDemo ? Color.orange : Color.green)
-                .frame(width: 8, height: 8)
+            if !ScreenshotMode.isOn {
+                Circle()
+                    .fill(model.isDemo ? Color.orange : Color.green)
+                    .frame(width: 8, height: 8)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(model.dataSource.displayName)
                     .font(.caption.weight(.medium))

@@ -116,12 +116,21 @@ final class AppModel {
 
     init() {
         let defaults = UserDefaults.standard
-        // Demo mode is the default until a server is configured, so first
-        // launch shows a working P&L instead of an empty screen.
-        useDemo = defaults.object(forKey: "useDemo") as? Bool ?? true
-        serverURLString = defaults.string(forKey: "serverURL") ?? ""
-        apiKey = Keychain.string(for: "apiKey") ?? ""
-        apiSecret = Keychain.string(for: "apiSecret") ?? ""
+        if ScreenshotMode.isOn {
+            // Demo data, and never a look at the Keychain: the screenshot
+            // copy is signed differently, so the system would ask first.
+            useDemo = true
+            serverURLString = ""
+            apiKey = ""
+            apiSecret = ""
+        } else {
+            // Demo mode is the default until a server is configured, so first
+            // launch shows a working P&L instead of an empty screen.
+            useDemo = defaults.object(forKey: "useDemo") as? Bool ?? true
+            serverURLString = defaults.string(forKey: "serverURL") ?? ""
+            apiKey = Keychain.string(for: "apiKey") ?? ""
+            apiSecret = Keychain.string(for: "apiSecret") ?? ""
+        }
         dataSource = DemoDataSource()
         dataSource = makeDataSource()
         cache.diskIdentity = diskIdentity

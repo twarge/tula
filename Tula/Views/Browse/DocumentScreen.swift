@@ -246,6 +246,12 @@ struct DocumentScreen: View {
                 didPreviewEdit = true
                 startEditing(loaded)
             }
+            // Screenshot hook: a cancelled document opens amended, unsaved.
+            if ScreenshotMode.amends, loaded.periphery.docstatus == 2,
+                editSession == nil, !didPreviewEdit {
+                didPreviewEdit = true
+                startAmending(loaded)
+            }
         } catch {
             // Keep cached content when a refresh fails; only surface errors
             // when the screen is empty.

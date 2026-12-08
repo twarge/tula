@@ -45,6 +45,7 @@
           "path": "Support",
           "children": [
             { "path": "Keychain.swift", "target-membership": [ "Tula/compile-sources" ] },
+            { "path": "ScreenshotMode.swift", "target-membership": [ "Tula/compile-sources" ] },
             { "path": "SettingsSync.swift", "target-membership": [ "Tula/compile-sources" ] },
           ],
         }, {

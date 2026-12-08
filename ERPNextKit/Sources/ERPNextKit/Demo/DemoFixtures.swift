@@ -110,6 +110,75 @@ enum DemoFixtures {
         }
         """#
 
+    /// "Cash Flow", FY 2025, quarterly, in the server's shape: rows keyed by
+    /// `section`, unquoted section headers, quoted footers and totals, and
+    /// the P&L's "Profit for the year" row opening Operations. The profit row
+    /// matches the P&L fixture quarter by quarter, and each footer is the sum
+    /// of its section. The chart has one series per section footer, as the
+    /// server builds it.
+    static let cashFlow = #"""
+        {
+          "message": {
+            "columns": [
+              {"fieldname": "section", "label": "Section", "fieldtype": "Data", "width": 300},
+              {"fieldname": "mar_2025", "label": "Jan 25-Mar 25", "fieldtype": "Currency", "options": "currency", "width": 150},
+              {"fieldname": "jun_2025", "label": "Apr 25-Jun 25", "fieldtype": "Currency", "options": "currency", "width": 150},
+              {"fieldname": "sep_2025", "label": "Jul 25-Sep 25", "fieldtype": "Currency", "options": "currency", "width": 150},
+              {"fieldname": "dec_2025", "label": "Oct 25-Dec 25", "fieldtype": "Currency", "options": "currency", "width": 150},
+              {"fieldname": "total", "label": "Total", "fieldtype": "Currency", "options": "currency", "width": 150}
+            ],
+            "result": [
+              {"section_name": "'Cash Flow from Operations'", "section": "Cash Flow from Operations", "parent_section": null, "indent": 0.0},
+              {"account_name": "'Profit for the year'", "account": "'Profit for the year'", "section": "'Profit for the year'", "parent_section": "Cash Flow from Operations", "indent": 1, "currency": "USD",
+               "mar_2025": 46600.0, "jun_2025": 57680.0, "sep_2025": 60180.0, "dec_2025": 68580.0, "total": 233040.0},
+              {"section_name": "Depreciation", "section": "Depreciation", "parent_section": "Cash Flow from Operations", "indent": 1, "currency": "USD",
+               "mar_2025": 4250.0, "jun_2025": 4250.0, "sep_2025": 4250.0, "dec_2025": 4250.0, "total": 17000.0},
+              {"section_name": "Net Change in Accounts Receivable", "section": "Net Change in Accounts Receivable", "parent_section": "Cash Flow from Operations", "indent": 1, "currency": "USD",
+               "mar_2025": -18400.0, "jun_2025": -9750.0, "sep_2025": 6200.0, "dec_2025": -21050.0, "total": -43000.0},
+              {"section_name": "Net Change in Accounts Payable", "section": "Net Change in Accounts Payable", "parent_section": "Cash Flow from Operations", "indent": 1, "currency": "USD",
+               "mar_2025": 12300.0, "jun_2025": -4800.0, "sep_2025": 8960.0, "dec_2025": 15400.0, "total": 31860.0},
+              {"section_name": "Net Change in Inventory", "section": "Net Change in Inventory", "parent_section": "Cash Flow from Operations", "indent": 1, "currency": "USD",
+               "mar_2025": -26000.0, "jun_2025": -14500.0, "sep_2025": 9800.0, "dec_2025": -11300.0, "total": -42000.0},
+              {"section_name": "'Net Cash from Operations'", "section": "'Net Cash from Operations'", "currency": "USD",
+               "mar_2025": 18750.0, "jun_2025": 32880.0, "sep_2025": 89390.0, "dec_2025": 55880.0, "total": 196900.0},
+              {},
+              {"section_name": "'Cash Flow from Investing'", "section": "Cash Flow from Investing", "parent_section": null, "indent": 0.0},
+              {"section_name": "Net Change in Fixed Asset", "section": "Net Change in Fixed Asset", "parent_section": "Cash Flow from Investing", "indent": 1, "currency": "USD",
+               "mar_2025": -42000.0, "jun_2025": -8500.0, "sep_2025": -65000.0, "dec_2025": -12500.0, "total": -128000.0},
+              {"section_name": "'Net Cash from Investing'", "section": "'Net Cash from Investing'", "currency": "USD",
+               "mar_2025": -42000.0, "jun_2025": -8500.0, "sep_2025": -65000.0, "dec_2025": -12500.0, "total": -128000.0},
+              {},
+              {"section_name": "'Cash Flow from Financing'", "section": "Cash Flow from Financing", "parent_section": null, "indent": 0.0},
+              {"section_name": "Net Change in Equity", "section": "Net Change in Equity", "parent_section": "Cash Flow from Financing", "indent": 1, "currency": "USD",
+               "mar_2025": 30000.0, "jun_2025": -6000.0, "sep_2025": -12000.0, "dec_2025": -6000.0, "total": 6000.0},
+              {"section_name": "'Net Cash from Financing'", "section": "'Net Cash from Financing'", "currency": "USD",
+               "mar_2025": 30000.0, "jun_2025": -6000.0, "sep_2025": -12000.0, "dec_2025": -6000.0, "total": 6000.0},
+              {},
+              {"section_name": "'Net Change in Cash'", "section": "'Net Change in Cash'", "currency": "USD",
+               "mar_2025": 6750.0, "jun_2025": 18380.0, "sep_2025": 12390.0, "dec_2025": 37380.0, "total": 74900.0},
+              {}
+            ],
+            "report_summary": [
+              {"value": 196900.0, "label": "Net Cash from Operations", "datatype": "Currency", "currency": "USD"},
+              {"value": -128000.0, "label": "Net Cash from Investing", "datatype": "Currency", "currency": "USD"},
+              {"value": 6000.0, "label": "Net Cash from Financing", "datatype": "Currency", "currency": "USD"},
+              {"value": 74900.0, "label": "Net Change in Cash", "datatype": "Currency", "currency": "USD", "indicator": "Green"}
+            ],
+            "chart": {
+              "type": "bar",
+              "data": {
+                "labels": ["Jan 25-Mar 25", "Apr 25-Jun 25", "Jul 25-Sep 25", "Oct 25-Dec 25"],
+                "datasets": [
+                  {"name": "Net Cash from Operations", "values": [18750.0, 32880.0, 89390.0, 55880.0]},
+                  {"name": "Net Cash from Investing", "values": [-42000.0, -8500.0, -65000.0, -12500.0]},
+                  {"name": "Net Cash from Financing", "values": [30000.0, -6000.0, -12000.0, -6000.0]}
+                ]
+              }
+            }
+          }
+        }
+        """#
+
     /// "General Ledger" in the server's real shape: Float amount columns with
     /// the currency in the label, quoted Opening/Total/Closing rows. The
     /// entries sum to the P&L fixture's Marketing Oct–Dec cell (12,600), so
@@ -384,6 +453,7 @@ enum DemoFixtures {
     static let salesInvoiceList = #"""
         {
           "data": [
+            {"name": "ACC-SINV-2025-00043", "customer": "Lakeshore Cooperative", "customer_name": "Lakeshore Cooperative", "posting_date": "2025-07-24", "grand_total": 12225.15, "status": "Cancelled"},
             {"name": "ACC-SINV-2025-00042", "customer": "Northwind Research", "customer_name": "Northwind Research", "posting_date": "2025-07-18", "grand_total": 13807.5, "status": "Paid"},
             {"name": "ACC-SINV-2025-00041", "customer": "Grant Plastics Ltd.", "customer_name": "Grant Plastics Ltd.", "posting_date": "2025-07-11", "grand_total": 5720.0, "status": "Paid"},
             {"name": "ACC-SINV-2025-00040", "customer": "Zany Brainy", "customer_name": "Zany Brainy", "posting_date": "2025-07-02", "grand_total": 21480.0, "status": "Unpaid"},
@@ -421,6 +491,33 @@ enum DemoFixtures {
               "outstanding_amount": 0.0,
               "status": "Paid",
               "remarks": "Q3 restock order. Delivered in two shipments."
+            },
+            {
+              "name": "ACC-SINV-2025-00043",
+              "docstatus": 2,
+              "_user_tags": ",wholesale",
+              "customer": "Lakeshore Cooperative",
+              "customer_name": "Lakeshore Cooperative",
+              "posting_date": "2025-07-24",
+              "due_date": "2025-08-23",
+              "po_no": "LC-2025-117",
+              "company": "Wind Power LLC",
+              "currency": "USD",
+              "conversion_rate": 1.0,
+              "is_return": 0,
+              "other_charges_calculation": "<div class=\"tax-break-up\" style=\"overflow-x: auto;\"><table class=\"table table-bordered table-hover\"><thead><tr><th class=\"text-left\">Item</th><th class=\"text-right\">Taxable Amount</th><th class=\"text-right\">Shipping &amp; Handling</th></tr></thead><tbody><tr><td>WT-2400</td><td class=\"text-right\">$ 7,200.00</td><td class=\"text-right\">(5.0%)<br>$ 360.00</td></tr><tr><td>INV-5000</td><td class=\"text-right\">$ 3,870.00</td><td class=\"text-right\">(5.0%)<br>$ 193.50</td></tr><tr><td>MNT-KIT</td><td class=\"text-right\">$ 285.00</td><td class=\"text-right\">(5.0%)<br>$ 14.25</td></tr><tr><td>CBL-10</td><td class=\"text-right\">$ 288.00</td><td class=\"text-right\">(5.0%)<br>$ 14.40</td></tr></tbody></table></div>",
+              "items": [
+                {"name": "row1", "item_code": "WT-2400", "item_name": "Wind Turbine 2.4kW", "qty": 3.0, "rate": 2400.0, "amount": 7200.0},
+                {"name": "row2", "item_code": "INV-5000", "item_name": "Grid-Tie Inverter 5kW", "qty": 3.0, "rate": 1290.0, "amount": 3870.0},
+                {"name": "row3", "item_code": "MNT-KIT", "item_name": "Mounting Kit", "qty": 3.0, "rate": 95.0, "amount": 285.0},
+                {"name": "row4", "item_code": "CBL-10", "item_name": "Cable Harness 10m", "qty": 6.0, "rate": 48.0, "amount": 288.0}
+              ],
+              "total": 11643.0,
+              "grand_total": 12225.15,
+              "base_grand_total": 12225.15,
+              "outstanding_amount": 12225.15,
+              "status": "Cancelled",
+              "remarks": "Three turbines for the cooperative's boathouse roof."
             }
           ]
         }

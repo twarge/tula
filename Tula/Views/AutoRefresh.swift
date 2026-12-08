@@ -121,7 +121,8 @@ struct UpdatedStamp: View {
 
     var body: some View {
         if let lastUpdated {
-            Text("Updated \(lastUpdated.formatted(date: .omitted, time: .shortened))")
+            let shown = ScreenshotMode.now ?? lastUpdated
+            Text("Updated \(shown.formatted(date: .omitted, time: .shortened))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
