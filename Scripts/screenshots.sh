@@ -36,8 +36,8 @@ DERIVED=build/ScreenshotsDerivedData
 IPHONE="iPhone 17 Pro"                    # 1206x2622, the App Store's 6.3-inch size
 IPAD="iPad Pro 13-inch (M5)"              # 2064x2752, the App Store's 13-inch size
 MAC_WINDOW=1180x760                       # points
-# 9:41 on a Tuesday in January 2026, after the demo company's fiscal year
-# 2025: the "Updated" stamps, and the date an iPad's status bar shows.
+# 9:41, as on the simulators' status bars, for the "Updated" stamps (which
+# show only the time), on a day after the demo company's fiscal year 2025.
 CLOCK=2026-01-13T09:41:00
 
 # The demo invoice the Mac shots show: cancelled, so it can be amended.
@@ -88,11 +88,6 @@ sim_shots() {
     local platform=$1 type=$2 look entry udid; shift 2
     kit_step "Preparing $APP Screenshots ($type)"
     udid=$(kit_sim "$type")
-    # The kit pins the time; an iPad shows the date beside it, so pin that
-    # too. simctl takes a date only with fractional seconds and a zone
-    # (2026-01-13T09:41:00.000-05:00), so this is $CLOCK where the Mac is.
-    xcrun simctl status_bar $udid override --time \
-        "$(date -j -f %Y-%m-%dT%H:%M:%S $CLOCK +%Y-%m-%dT%H:%M:%S.000%z | sed -E 's/([0-9]{2})$/:\1/')"
     kit_sim_install $udid $DERIVED/Build/Products/Debug-iphonesimulator/Tula.app
     for look in $APPEARANCES; do
         kit_sim_appearance $udid $look
