@@ -4,7 +4,10 @@ Tula is a Mac, iPad, and iPhone client for [ERPNext](https://erpnext.com). It re
 
 ERPNext's own web interface, Desk, is not built screen by screen. It is a generic renderer: each document type describes its own fields, layout, and list columns, and each report describes its own columns. Tula reads the same metadata and renders it the same way, so custom fields, custom document types, and reports added on the server appear in the app without an update.
 
-![A sales invoice in Tula on macOS](docs/screenshots/Tula-macOS-View.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Tula-macOS-View-dark.avif">
+  <img src="docs/screenshots/Tula-macOS-View.avif" alt="A sales invoice in Tula on macOS">
+</picture>
 
 Tula is in development and is not on the App Store yet. The list below is what works now, not what is planned.
 
@@ -27,7 +30,10 @@ Profit and Loss, Balance Sheet, Cash Flow, Trial Balance, and the General Ledger
 - Sort by any column header
 - Export the grid as a paginated vector PDF
 
-![The cash flow statement by quarter, with the filter inspector open](docs/screenshots/Tula-macOS-Report.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Tula-macOS-Report-dark.avif">
+  <img src="docs/screenshots/Tula-macOS-Report.avif" alt="The cash flow statement by quarter, with the filter inspector open">
+</picture>
 
 ## Every other report
 
@@ -72,7 +78,10 @@ With the lock open, Tula does what Desk does, through the same server methods:
 
 Taxes, pricing rules, and totals are the server's to compute. Tula does only the arithmetic that is safe to do locally, such as an amount from quantity and rate, and shows the server's figures once the document saves. Nothing is written offline.
 
-![Amending a cancelled sales invoice, with the save bar above the form](docs/screenshots/Tula-macOS-Edit.avif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Tula-macOS-Edit-dark.avif">
+  <img src="docs/screenshots/Tula-macOS-Edit.avif" alt="Amending a cancelled sales invoice, with the save bar above the form">
+</picture>
 
 ## Staying current
 

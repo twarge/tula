@@ -48,7 +48,8 @@ INVOICE="Sales Invoice:ACC-SINV-2025-00043"
 # the ones README.md shows.
 IPHONE_SHOTS=("PL::")
 IPAD_SHOTS=("::")
-MAC_SHOTS=("View:doc:$INVOICE:" "Edit:doc:$INVOICE:amend" "Report:report:Cash Flow:")
+# (Braces, or zsh reads ":a" in "$INVOICE:amend" as a modifier.)
+MAC_SHOTS=("View:doc:${INVOICE}:" "Edit:doc:${INVOICE}:amend" "Report:report:Cash Flow:")
 
 # The arguments that pick a shot: see Tula/Support/ScreenshotMode.swift.
 shot_arguments() {  # route amend

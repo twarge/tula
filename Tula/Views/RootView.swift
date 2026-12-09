@@ -3,13 +3,24 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @State private var selection: Route? = RootView.initialSelection
+    @State private var selection: Route? = RootView.initialScreens.selection
+
+    /// The screen to open with. A document opens over its list, as if
+    /// picked from it: the sidebar has the list selected, and Back returns
+    /// to it.
+    private static var initialScreens: (selection: Route?, path: [Route]) {
+        let route = initialRoute
+        if let route, case .document(let doctype, _) = route {
+            return (.doctypeList(doctype), [route])
+        }
+        return (route, [])
+    }
 
     /// Debug/automation hook: `TULA_ROUTE=list:<DocType>`,
     /// `TULA_ROUTE=doc:<DocType>:<Name>` or `TULA_ROUTE=report:<Name>` (via
     /// `SIMCTL_CHILD_TULA_ROUTE` on the simulator) opens a screen directly,
     /// as does `-ScreenshotRoute` in screenshot mode.
-    private static var initialSelection: Route? {
+    private static var initialRoute: Route? {
         if let raw = ScreenshotMode.route ?? ProcessInfo.processInfo.environment["TULA_ROUTE"] {
             if raw.hasPrefix("report:") {
                 // A financial statement by its name or its title, as the
@@ -49,7 +60,7 @@ struct RootView: View {
     }
     /// Typed so the currently displayed route (`path.last ?? selection`)
     /// is readable for history recording.
-    @State private var path: [Route] = []
+    @State private var path: [Route] = RootView.initialScreens.path
     @State private var showingSettings = false
     @State private var showingOmnibar = false
     /// Chosen deliberately rather than left to the split view: the system
