@@ -161,6 +161,13 @@ struct RootView: View {
                 showingOmnibar = true
             }
         }
+        // Haptics, felt on iPhone. A tap as the user opens the write lock,
+        // the firmer of the two, and one as they close it; then one for
+        // each write they asked for, as it completes or fails.
+        .sensoryFeedback(.impact(weight: .heavy), trigger: model.writeFeedback.unlocks)
+        .sensoryFeedback(.impact(weight: .light), trigger: model.writeFeedback.locks)
+        .sensoryFeedback(.success, trigger: model.writeFeedback.completions)
+        .sensoryFeedback(.error, trigger: model.writeFeedback.failures)
         #if os(macOS)
             .modifier(HostWindowSize())
         #endif

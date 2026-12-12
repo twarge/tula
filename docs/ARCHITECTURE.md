@@ -165,6 +165,15 @@ W3 added field editing as an explicit edit session, W4 document creation (Quick 
 full-form sheets, amend), and W5 settings & bulk — completing the write map. Every write
 remains an enumerated operation behind the session lock.
 
+**Haptics (Dec 2026).** `WriteClient` reports how each write ended (`onWriteEnded`) from
+the one place a form post or an upload completes or fails, and `WriteGateFeedback` in the
+kit counts what is worth feeling: the lock opened or closed by its toolbar button, and each
+write the user asked for completing or failing. The lock closing itself on a settings
+change counts as nothing, nor does the list sort saved silently behind a change of sort.
+`RootView` plays a haptic as each count changes (`.sensoryFeedback`), felt on iPhone: a
+heavy impact as the lock opens, a light one as it closes, and the system's success and
+error for writes. A new `WriteMethod` is counted with no further code.
+
 **For any further writes**: keep this structure — do not dilute `ReadOnlyClient`. Add a separate, explicitly-gated write client with its own
 enumerated mutation whitelist (save/submit/cancel/amend), a distinct capability protocol
 beside the read-only `DataSource`, and per-connection opt-in (ideally a separate

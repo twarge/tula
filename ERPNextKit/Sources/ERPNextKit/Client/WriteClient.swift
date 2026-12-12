@@ -49,14 +49,55 @@ public enum WriteMethod: String, Sendable, CaseIterable {
 public final class WriteClient: Sendable {
     public let configuration: ServerConfiguration
     private let session: URLSession
+    /// Told how each write ended, with the error it threw if it failed.
+    private let onWriteEnded: (@Sendable (WriteMethod, (any Error)?) async -> Void)?
 
-    public init(configuration: ServerConfiguration, session: URLSession = .shared) {
+    public init(
+        configuration: ServerConfiguration, session: URLSession = .shared,
+        onWriteEnded: (@Sendable (WriteMethod, (any Error)?) async -> Void)? = nil
+    ) {
         self.configuration = configuration
         self.session = session
+        self.onWriteEnded = onWriteEnded
     }
 
     @discardableResult
     func call(_ method: WriteMethod, parameters: [String: String]) async throws -> Data {
+        try await reporting(method) {
+            try await post(method, parameters: parameters)
+        }
+    }
+
+    /// Multipart upload for `upload_file` — the one write that carries a
+    /// body beyond form fields. Still an enumerated operation.
+    func upload(
+        fileName: String, data fileData: Data, doctype: String, docname: String,
+        isPrivate: Bool
+    ) async throws -> Data {
+        try await reporting(.uploadFile) {
+            try await postFile(
+                fileName: fileName, data: fileData, doctype: doctype, docname: docname,
+                isPrivate: isPrivate)
+        }
+    }
+
+    /// Every write goes out through here, a form post or an upload, so this
+    /// is the one place a write completes or fails. `onWriteEnded` hears of
+    /// it before the caller does.
+    private func reporting(
+        _ method: WriteMethod, _ write: () async throws -> Data
+    ) async throws -> Data {
+        do {
+            let data = try await write()
+            await onWriteEnded?(method, nil)
+            return data
+        } catch {
+            await onWriteEnded?(method, error)
+            throw error
+        }
+    }
+
+    private func post(_ method: WriteMethod, parameters: [String: String]) async throws -> Data {
         guard var components = URLComponents(
             url: configuration.baseURL, resolvingAgainstBaseURL: false)
         else {
@@ -91,9 +132,7 @@ public final class WriteClient: Sendable {
         return data
     }
 
-    /// Multipart upload for `upload_file` — the one write that carries a
-    /// body beyond form fields. Still an enumerated operation.
-    func upload(
+    private func postFile(
         fileName: String, data fileData: Data, doctype: String, docname: String,
         isPrivate: Bool
     ) async throws -> Data {

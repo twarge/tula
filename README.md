@@ -62,7 +62,7 @@ With the lock open, Tula does what Desk does, through the same server methods:
 - **Creation**: Quick Entry from a list's +, with the full form a click away, and amending a cancelled document in place
 - **Lists**: sort, columns, and filter presets saved to Desk, and a selection assigned to you, tagged, submitted, cancelled, or deleted at once
 
-Taxes, pricing rules, and totals are the server's to compute, and Tula shows its figures once the document saves. Nothing is written offline.
+Taxes, pricing rules, and totals are the server's to compute, and Tula shows its figures once the document saves. Nothing is written offline. On iPhone, a tap marks the lock opening or closing, and each write as it completes or fails.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/Tula-macOS-Edit-dark.avif">

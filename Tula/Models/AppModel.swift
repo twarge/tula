@@ -85,14 +85,20 @@ final class AppModel {
     private(set) var writesUnlocked = false
     private(set) var writeSession: WriteSession?
     private(set) var writeGateError: String?
+    /// What the gate has done that is felt as a haptic: the lock toggled by
+    /// hand, and the writes the user asked for ending. RootView plays them.
+    private(set) var writeFeedback = WriteGateFeedback()
 
     var canUnlockWrites: Bool {
         !useDemo && liveConfiguration() != nil
     }
 
+    /// The toolbar lock's action, and nothing else's: what it changes counts
+    /// as the user's toggle.
     func setWritesUnlocked(_ unlocked: Bool) async {
         writeGateError = nil
         guard unlocked else {
+            writeFeedback.lockChanged(from: writesUnlocked, to: false, byUser: true)
             writesUnlocked = false
             writeSession = nil
             return
@@ -102,8 +108,12 @@ final class AppModel {
             writeGateError = "Couldn't identify the signed-in user; writes stay locked."
             return
         }
-        writeSession = WriteSession(
-            client: WriteClient(configuration: configuration), user: user)
+        let client = WriteClient(configuration: configuration) {
+            @MainActor [weak self] method, error in
+            self?.writeFeedback.writeEnded(method, error: error)
+        }
+        writeSession = WriteSession(client: client, user: user)
+        writeFeedback.lockChanged(from: writesUnlocked, to: true, byUser: true)
         writesUnlocked = true
     }
 
@@ -166,6 +176,8 @@ final class AppModel {
 
         dataSource = makeDataSource()
         sourceGeneration += 1
+        // The lock closing itself: not the user's toggle, so not felt.
+        writeFeedback.lockChanged(from: writesUnlocked, to: false, byUser: false)
         writesUnlocked = false
         writeSession = nil
         writeGateError = nil
